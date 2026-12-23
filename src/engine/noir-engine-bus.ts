@@ -147,7 +147,16 @@ export function subscribeRenderEngineQuality(
   };
 }
 
-export type NoirPropId = 'lamp' | 'magnifier' | 'tape' | 'dossier' | 'gavel' | 'board';
+export type NoirPropId =
+  | 'lamp'
+  | 'magnifier'
+  | 'tape'
+  | 'dossier'
+  | 'gavel'
+  | 'board'
+  | 'phone'
+  | 'clock'
+  | 'tumbler';
 
 type PropClickListener = (prop: NoirPropId) => void;
 

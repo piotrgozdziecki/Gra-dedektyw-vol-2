@@ -2,9 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
-import { ArrowRight, Clock, FileText, FlaskConical, Network, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock, FileText, FlaskConical, FolderSearch, Gavel, Network, PhoneCall, Sparkles, Users } from 'lucide-react';
 import { audioEngine } from '@/src/lib/audio';
 import { subscribeNoirPropClick, triggerNoirPulse } from '@/src/engine/noir-engine-bus';
+import {
+  computeTwistEscalationCue,
+  toggleLeadMark,
+  type LeadReliability,
+} from '@/src/lib/red-herrings';
 import {
   computeDirectorCue,
   getPulseForAction,
@@ -66,6 +71,7 @@ export function SoloGameView({
   const { caseData, settings } = active;
   const [tab, setTab] = useState<SoloTabId>('akta');
   const [analysisTab, setAnalysisTab] = useState<'lab' | 'threads' | 'timeline' | 'notes'>('lab');
+  const [leadMarks, setLeadMarks] = useState<Record<string, LeadReliability>>({});
   const [aceFeedback, setAceFeedback] = useState('');
   const [aceTone, setAceTone] = useState<'hit' | 'backfire' | 'safe' | null>(null);
   const [aceBusy, setAceBusy] = useState(false);
@@ -84,6 +90,8 @@ export function SoloGameView({
       onSceneStageChange('solo_akta');
     }
   }, [tab, settings.mode, hasPendingEvent, onSceneStageChange]);
+
+  const [eventModalOpen, setEventModalOpen] = useState(false);
 
   useEffect(() => {
     if (settings.mode !== 'solo_noir') return;
@@ -108,9 +116,23 @@ export function SoloGameView({
       } else if (prop === 'gavel') {
         audioEngine.playSfx('gavel', settings.sfxEnabled);
         setTab('werdykt');
+      } else if (prop === 'phone') {
+        audioEngine.playSfx('alarm', settings.sfxEnabled);
+        if (hasPendingEvent) {
+          setEventModalOpen(true);
+        } else {
+          setTab('akta');
+        }
+      } else if (prop === 'clock') {
+        audioEngine.playSfx('click', settings.sfxEnabled);
+        setTab('notatka');
+        setAnalysisTab('timeline');
+      } else if (prop === 'tumbler') {
+        audioEngine.playSfx('coinClink', settings.sfxEnabled);
+        triggerNoirPulse({ trauma: 0.04, flashStrength: 0.25, focusBoost: 0.4 });
       }
     });
-  }, [settings.mode, settings.sfxEnabled]);
+  }, [settings.mode, settings.sfxEnabled, hasPendingEvent]);
   const [culpritId, setCulpritId] = useState(caseData.suspects[0]?.id ?? '');
   const [motive, setMotive] = useState(caseData.motiveOptions[0] ?? '');
   const [method, setMethod] = useState(caseData.methodOptions[0] ?? '');
@@ -119,7 +141,6 @@ export function SoloGameView({
   const [askApproach, setAskApproach] = useState<InterrogationApproach>('calm');
   const [confrontEvId, setConfrontEvId] = useState(caseData.evidence.find((item) => item.isRevealed)?.id ?? '');
   const [suspectMarks, setSuspectMarks] = useState<Record<string, SuspectMark>>({});
-  const [eventModalOpen, setEventModalOpen] = useState(false);
 
   // Wyłap kłamstwo (solo_interrogate) interactive round feedback + 50/50 hint
   const [pendingInterroEval, setPendingInterroEval] = useState<InterrogationEval | null>(null);
@@ -1031,7 +1052,7 @@ export function SoloGameView({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24, ease: boardEase }}
-        className={`noir-investigation-shell mx-auto flex max-w-5xl flex-col gap-3 pb-6 ${shaking ? 'screen-shake' : ''}`}
+        className={`noir-investigation-shell mx-auto flex max-w-5xl flex-col gap-3 pb-24 md:pb-6 ${shaking ? 'screen-shake' : ''}`}
       >
         <StingerOverlay label={stinger?.label ?? null} subtext={stinger?.sub} onDismiss={() => setStinger(null)} />
         {errorAlert}
@@ -1094,6 +1115,15 @@ export function SoloGameView({
               protectedEvidenceId={active.protectedEvidenceId}
               canProtectEvidence={pinnedIds.length > 0}
               leaksUnlocked={active.leaksUnlocked ?? []}
+              testedPairs={active.testedPairs ?? []}
+              totalSuspects={caseData.suspects.length}
+              leadMarks={leadMarks}
+              twistCue={computeTwistEscalationCue({
+                tension,
+                twistCount: active.twistHistory.length,
+                maxRounds: settings.rounds,
+                hasPendingEvent,
+              })}
               lupyLeft={active.lupyLeft}
               sfxEnabled={settings.sfxEnabled}
               onRevealEvidence={revealEvidence}
@@ -1101,6 +1131,9 @@ export function SoloGameView({
               onUnpinEvidence={handleUnpinEvidence}
               onReorderPinned={handleReorderPinned}
               onToggleProtect={handleToggleProtectEvidence}
+              onToggleLeadMark={(evId, next) =>
+                setLeadMarks((prev) => toggleLeadMark(prev, evId, next))
+              }
               onConfrontWithEvidence={handleConfrontWithEvidence}
             />
           )}
@@ -1239,7 +1272,7 @@ export function SoloGameView({
           )}
         </motion.div>
 
-        <div className="sticky bottom-2 z-30 mt-2 space-y-2">
+        <div className="sticky bottom-[76px] z-30 mt-2 space-y-2 md:bottom-2">
           {cardsOpen && (
             <InvestigatorCardFan
               mode="solo_noir"
@@ -1278,6 +1311,63 @@ export function SoloGameView({
             onToggleCards={() => setCardsOpen((prev) => !prev)}
           />
         </div>
+
+        {/* Mobile Bottom Thumb Navigation Bar */}
+        <nav
+          aria-label="Szybka nawigacja kciukiem"
+          data-testid="mobile-thumb-bar"
+          className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-zinc-800/95 bg-[#09090d]/96 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-12px_32px_rgba(0,0,0,0.65)] md:hidden"
+        >
+          {(
+            [
+              { id: 'akta' as const, label: 'Akta', Icon: FolderSearch },
+              { id: 'podejrzani' as const, label: 'Świadk.', Icon: Users },
+              { id: 'notatka' as const, label: 'Analiza', Icon: FlaskConical },
+              { id: 'werdykt' as const, label: 'Werdykt', Icon: Gavel },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const isActive = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setTab(id);
+                  audioEngine.playSfx('click', settings.sfxEnabled);
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-lg px-1 font-mono-dossier text-[9px] font-bold uppercase tracking-wider transition ${
+                  isActive
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'text-zinc-400 active:bg-zinc-900'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (hasPendingEvent) {
+                audioEngine.playSfx('alarm', settings.sfxEnabled);
+                setEventModalOpen(true);
+              } else {
+                void triggerTwist(false);
+              }
+            }}
+            className={`flex min-h-[46px] flex-col items-center justify-center gap-0.5 rounded-lg px-1 font-mono-dossier text-[9px] font-bold uppercase tracking-wider transition disabled:opacity-45 ${
+              hasPendingEvent
+                ? 'bg-red-950/60 text-red-300'
+                : 'text-amber-300 active:bg-zinc-900'
+            }`}
+          >
+            <PhoneCall className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{hasPendingEvent ? 'Telefon!' : 'Zwrot'}</span>
+          </button>
+        </nav>
       </motion.div>
     </MotionConfig>
   );

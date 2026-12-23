@@ -341,6 +341,17 @@ export function NoirDesk3D({
     backWall.position.set(0, 3.7, -2.92);
     scene.add(backWall);
 
+    // Beveled walnut desk edge trim & architectural wall dado rail (removes flat grey horizon gap)
+    const backTrim = new THREE.Mesh(track(new THREE.BoxGeometry(13.5, 0.14, 0.16)), deskMat);
+    backTrim.position.set(0.4, 0.04, -2.84);
+    scene.add(backTrim);
+    const dadoRail = new THREE.Mesh(track(new THREE.BoxGeometry(22, 0.14, 0.12)), deskMat);
+    dadoRail.position.set(0, 0.58, -2.88);
+    scene.add(dadoRail);
+    const brassStrip = new THREE.Mesh(track(new THREE.BoxGeometry(22, 0.028, 0.13)), brassMat);
+    brassStrip.position.set(0, 0.655, -2.875);
+    scene.add(brassStrip);
+
     const ribGeo = track(new THREE.BoxGeometry(0.08, 7.6, 0.06));
     const ribMat = track(
       new THREE.MeshStandardMaterial({
@@ -537,13 +548,39 @@ export function NoirDesk3D({
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
-    // Raycasted 3D prop click handler — only activates on empty backdrop clicks so UI stays 100% clickable
+    // Raycasted 3D prop click & throttled hover cursor feedback — never steals UI clicks
     const isBackdropTarget = (target: EventTarget | null): boolean => {
       if (!(target instanceof HTMLElement)) return false;
       const tag = target.tagName;
       if (tag === 'BODY' || tag === 'MAIN' || tag === 'HTML') return true;
       return target.dataset?.noirBackdrop === 'true';
     };
+
+    let lastHoverCheckMs = 0;
+    let isHoveringProp = false;
+    const onPointerHover = (e: PointerEvent) => {
+      if (!isBackdropTarget(e.target)) {
+        if (isHoveringProp) {
+          isHoveringProp = false;
+          document.body.style.cursor = '';
+        }
+        return;
+      }
+      const now = performance.now();
+      if (now - lastHoverCheckMs < 90) return;
+      lastHoverCheckMs = now;
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      _ndc.x = (e.clientX / w) * 2 - 1;
+      _ndc.y = -(e.clientY / h) * 2 + 1;
+      _raycaster.setFromCamera(_ndc, camera);
+      const hovering = _raycaster.intersectObjects(props.interactiveGroups, true).length > 0;
+      if (hovering !== isHoveringProp) {
+        isHoveringProp = hovering;
+        document.body.style.cursor = hovering ? 'pointer' : '';
+      }
+    };
+    window.addEventListener('pointermove', onPointerHover, { passive: true });
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0 || !isBackdropTarget(e.target)) return;
@@ -559,7 +596,7 @@ export function NoirDesk3D({
       if (propId === 'lamp') {
         lampOn = !lampOn;
       }
-      trauma = Math.min(1, trauma + (propId === 'gavel' ? 0.32 : 0.14));
+      trauma = Math.min(1, trauma + (propId === 'gavel' || propId === 'phone' ? 0.28 : 0.14));
       flashPower = Math.min(1.5, flashPower + (propId === 'lamp' ? 0.5 : 0.35));
       emitNoirPropClick(propId);
     };
@@ -699,6 +736,13 @@ export function NoirDesk3D({
         props.reelRight.rotation.y += delta * reelSpeed;
         props.vuNeedle.rotation.y = Math.sin(elapsed * (6.5 + normTension * 10)) * (0.3 + normTension * 0.48);
         props.recLedMat.emissiveIntensity = 1.2 + Math.abs(Math.sin(elapsed * (2.4 + normTension * 4))) * 1.6;
+        // Live brass desk clock hands (sweeping seconds + tension-paced minutes)
+        props.clockSecondHand.rotation.z = -(elapsed * (Math.PI * 2 / 60)) * (1 + normTension * 1.5);
+        props.clockMinuteHand.rotation.z = -0.85 - elapsed * 0.015;
+        // Rotary phone handset rattles in bursts under high tension (>= 62%)
+        const ringBurst = normTension >= 0.62 && Math.sin(elapsed * 2.2) > 0.35;
+        props.phoneHandset.position.y = ringBurst ? 0.31 + Math.abs(Math.sin(elapsed * 46)) * 0.022 : 0.31;
+        props.phoneHandset.rotation.z = ringBurst ? Math.sin(elapsed * 52) * 0.06 : 0;
       } else {
         lampSpot.intensity = 12.2 * lampBlend;
         props.volumetricMat.uniforms.uIntensity.value = 0.22 * lampBlend;
@@ -811,8 +855,10 @@ export function NoirDesk3D({
       window.clearTimeout(frameId);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointermove', onPointerHover);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('resize', onResize);
+      document.body.style.cursor = '';
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       composer?.dispose();

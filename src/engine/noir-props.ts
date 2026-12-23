@@ -10,6 +10,9 @@ export interface DeskPropsRefs {
   vuNeedle: THREE.Mesh;
   recLedMat: THREE.MeshStandardMaterial;
   gavelGroup: THREE.Group;
+  phoneHandset: THREE.Group;
+  clockMinuteHand: THREE.Mesh;
+  clockSecondHand: THREE.Mesh;
   smokeMat: THREE.ShaderMaterial;
   threadMat: THREE.MeshStandardMaterial;
   lampShadeMat: THREE.MeshPhysicalMaterial;
@@ -315,6 +318,124 @@ export function buildNoirDeskProps(
   gavelGroup.add(soundBlock, gavelHead, gavelBand, gavelHandle);
   scene.add(gavelGroup);
 
+  // 8. Vintage Rotary Desk Telephone (rings gently under high tension)
+  const phoneGroup = new THREE.Group();
+  phoneGroup.position.set(-1.95, 0.032, 0.34);
+  phoneGroup.rotation.y = 0.42;
+  const phoneBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.16, 0.62)), mats.darkMetalMat);
+  phoneBase.position.y = 0.08;
+  phoneBase.castShadow = shadowFlag;
+  const phoneSlope = new THREE.Mesh(track(new THREE.BoxGeometry(0.62, 0.14, 0.42)), mats.darkMetalMat);
+  phoneSlope.position.set(0, 0.18, 0.05);
+  phoneSlope.rotation.x = 0.35;
+  const dialRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.145, 0.024, 10, 24)), mats.brassMat);
+  dialRing.position.set(0, 0.215, 0.23);
+  dialRing.rotation.x = -Math.PI / 2 + 0.45;
+  const dialFace = new THREE.Mesh(track(new THREE.CylinderGeometry(0.135, 0.135, 0.014, 22)), mats.paperMat);
+  dialFace.position.set(0, 0.205, 0.22);
+  dialFace.rotation.x = 0.45;
+  const cradleL = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.12, 0.14)), mats.brassMat);
+  cradleL.position.set(-0.2, 0.24, -0.14);
+  const cradleR = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.12, 0.14)), mats.brassMat);
+  cradleR.position.set(0.2, 0.24, -0.14);
+
+  const phoneHandset = new THREE.Group();
+  phoneHandset.position.set(0, 0.31, -0.14);
+  const hsBar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.044, 0.044, 0.64, 12)), mats.darkMetalMat);
+  hsBar.rotation.z = Math.PI / 2;
+  const hsBellL = new THREE.Mesh(track(new THREE.CylinderGeometry(0.088, 0.055, 0.12, 16)), mats.darkMetalMat);
+  hsBellL.position.set(-0.31, -0.02, 0);
+  hsBellL.rotation.z = -0.35;
+  const hsBellR = new THREE.Mesh(track(new THREE.CylinderGeometry(0.088, 0.055, 0.12, 16)), mats.darkMetalMat);
+  hsBellR.position.set(0.31, -0.02, 0);
+  hsBellR.rotation.z = 0.35;
+  phoneHandset.add(hsBar, hsBellL, hsBellR);
+  phoneGroup.add(phoneBase, phoneSlope, dialRing, dialFace, cradleL, cradleR, phoneHandset);
+  scene.add(phoneGroup);
+
+  // 9. Twin-Bell Brass Desk Alarm Clock (live sweeping minute & second hands)
+  const clockGroup = new THREE.Group();
+  clockGroup.position.set(-1.38, 0.032, -1.06);
+  clockGroup.rotation.y = 0.48;
+  const clockCase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 24)), mats.brassMat);
+  clockCase.rotation.x = Math.PI / 2;
+  clockCase.position.y = 0.26;
+  clockCase.castShadow = shadowFlag;
+  const clockFace = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.205, 0.205, 0.016, 24)),
+    track(new THREE.MeshStandardMaterial({ color: 0x151311, roughness: 0.72, metalness: 0.1 }))
+  );
+  clockFace.rotation.x = Math.PI / 2;
+  clockFace.position.set(0, 0.26, 0.068);
+  const bellGeo = track(new THREE.SphereGeometry(0.085, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58));
+  const bellL = new THREE.Mesh(bellGeo, mats.brassMat);
+  bellL.position.set(-0.17, 0.48, 0);
+  bellL.rotation.z = 0.52;
+  const bellR = new THREE.Mesh(bellGeo, mats.brassMat);
+  bellR.position.set(0.17, 0.48, 0);
+  bellR.rotation.z = -0.52;
+  const footGeo = track(new THREE.CylinderGeometry(0.025, 0.032, 0.08, 10));
+  const footL = new THREE.Mesh(footGeo, mats.brassMat);
+  footL.position.set(-0.14, 0.04, 0);
+  footL.rotation.z = 0.35;
+  const footR = new THREE.Mesh(footGeo, mats.brassMat);
+  footR.position.set(0.14, 0.04, 0);
+  footR.rotation.z = -0.35;
+  const handMat = track(new THREE.MeshStandardMaterial({ color: 0xf4ecd8, roughness: 0.4 }));
+  const clockMinuteHand = new THREE.Mesh(track(new THREE.BoxGeometry(0.016, 0.13, 0.01)), handMat);
+  clockMinuteHand.geometry.translate(0, 0.055, 0);
+  clockMinuteHand.position.set(0, 0.26, 0.082);
+  const clockSecondHand = new THREE.Mesh(track(new THREE.BoxGeometry(0.008, 0.155, 0.01)), mats.crimsonMat);
+  clockSecondHand.geometry.translate(0, 0.068, 0);
+  clockSecondHand.position.set(0, 0.26, 0.09);
+  clockGroup.add(clockCase, clockFace, bellL, bellR, footL, footR, clockMinuteHand, clockSecondHand);
+  scene.add(clockGroup);
+
+  // 10. Crystal Whiskey Tumbler on leather coaster
+  const tumblerGroup = new THREE.Group();
+  tumblerGroup.position.set(2.58, 0.032, 0.92);
+  const coaster = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24, 0.24, 0.018, 22)), mats.blotterMat);
+  coaster.position.y = 0.009;
+  const glassMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xeaf4ff,
+      roughness: 0.06,
+      metalness: 0.05,
+      transmission: isSoftwareGl ? 0 : 0.78,
+      transparent: true,
+      opacity: isSoftwareGl ? 0.38 : 0.88,
+      clearcoat: 1.0,
+      depthWrite: false,
+    })
+  );
+  const whiskeyMat = track(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xc26a12,
+      emissive: 0x7c2d00,
+      emissiveIntensity: 0.28,
+      roughness: 0.12,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      transparent: true,
+      opacity: 0.88,
+    })
+  );
+  const tumblerGlass = new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.145, 0.32, 10, 1, true)), glassMat);
+  tumblerGlass.position.y = 0.175;
+  tumblerGlass.renderOrder = 4;
+  const tumblerBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.145, 0.145, 0.045, 10)), glassMat);
+  tumblerBase.position.y = 0.04;
+  const liquid = new THREE.Mesh(track(new THREE.CylinderGeometry(0.146, 0.136, 0.13, 16)), whiskeyMat);
+  liquid.position.y = 0.125;
+  const iceCube = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.085, 0.07, 0.085)),
+    track(new THREE.MeshPhysicalMaterial({ color: 0xf1f8ff, roughness: 0.12, transparent: true, opacity: 0.62, clearcoat: 1 }))
+  );
+  iceCube.position.set(0.02, 0.16, -0.02);
+  iceCube.rotation.set(0.28, 0.62, 0.2);
+  tumblerGroup.add(coaster, tumblerBase, liquid, iceCube, tumblerGlass);
+  scene.add(tumblerGroup);
+
   const tagProp = (grp: THREE.Group, id: NoirPropId) => {
     grp.userData.noirProp = id;
     grp.traverse((child) => {
@@ -329,6 +450,9 @@ export function buildNoirDeskProps(
   tagProp(recorderGroup, 'tape');
   tagProp(magGroup, 'magnifier');
   tagProp(gavelGroup, 'gavel');
+  tagProp(phoneGroup, 'phone');
+  tagProp(clockGroup, 'clock');
+  tagProp(tumblerGroup, 'tumbler');
 
   return {
     lampShadePivot,
@@ -338,10 +462,23 @@ export function buildNoirDeskProps(
     vuNeedle,
     recLedMat,
     gavelGroup,
+    phoneHandset,
+    clockMinuteHand,
+    clockSecondHand,
     smokeMat,
     threadMat,
     lampShadeMat,
     bulbMat,
-    interactiveGroups: [boardGroup, lampGroup, folderStack, recorderGroup, magGroup, gavelGroup],
+    interactiveGroups: [
+      boardGroup,
+      lampGroup,
+      folderStack,
+      recorderGroup,
+      magGroup,
+      gavelGroup,
+      phoneGroup,
+      clockGroup,
+      tumblerGroup,
+    ],
   };
 }

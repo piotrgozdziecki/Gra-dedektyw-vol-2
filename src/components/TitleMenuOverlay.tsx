@@ -204,11 +204,18 @@ export function TitleMenuOverlay({
         onPreviewStage('solo_podejrzani');
       } else if (prop === 'gavel') {
         audioEngine.playSfx('gavel', settings.sfxEnabled);
+      } else if (prop === 'phone') {
+        audioEngine.playSfx('alarm', settings.sfxEnabled);
+        onRollHell();
+      } else if (prop === 'clock') {
+        audioEngine.playSfx('coinClink', settings.sfxEnabled);
+      } else if (prop === 'tumbler') {
+        audioEngine.playSfx('coinClink', settings.sfxEnabled);
       } else {
         audioEngine.playSfx('click', settings.sfxEnabled);
       }
     });
-  }, [drawer, onPreviewStage, onStartSolo, settings.sfxEnabled]);
+  }, [drawer, onPreviewStage, onRollHell, onStartSolo, settings.sfxEnabled]);
 
   const handleEngineChange = (q: RenderEngineQuality) => {
     setRenderEngineQuality(q);
@@ -522,10 +529,10 @@ export function TitleMenuOverlay({
                 role="radio"
                 aria-checked={active}
                 onClick={() => handleEngineChange(opt.id)}
-                className={`min-h-[30px] whitespace-nowrap rounded px-2.5 text-[11px] font-medium transition ${
+                className={`min-h-[30px] whitespace-nowrap rounded px-2.5 text-[11px] font-semibold transition-colors duration-75 ${
                   active
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                    : 'text-zinc-400 hover:text-zinc-100'
+                    ? 'bg-[var(--accent)] text-zinc-950 shadow-sm'
+                    : 'text-zinc-300 hover:bg-zinc-800/70 hover:text-white'
                 }`}
               >
                 {opt.label}

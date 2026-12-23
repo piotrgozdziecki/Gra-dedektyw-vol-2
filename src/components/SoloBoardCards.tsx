@@ -1,7 +1,9 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import { motion, Reorder, useDragControls, type PanInfo } from 'motion/react';
-import { GripVertical, Pin, PinOff, Shield, ShieldCheck, Swords } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, GripVertical, Pin, PinOff, Shield, ShieldCheck, Swords } from 'lucide-react';
+import type { LeadReliability } from '@/src/lib/red-herrings';
 import { EvidenceCard } from './EvidenceCard';
 import type { EvidenceCard as EvidenceCardType } from '@/src/types/game';
 
@@ -11,8 +13,11 @@ interface DraggablePoolCardProps {
   burned: boolean;
   revealed: boolean;
   lupyLeft: number;
+  leadMark?: LeadReliability;
+  leadAdvisory?: 'none' | 'suspect_decoy' | 'proven_lead';
   onReveal: () => void;
   onPin: () => void;
+  onToggleRedHerring?: () => void;
   onDragStartCard: (id: string) => void;
   onDragMoveCard: (point: { x: number; y: number }) => void;
   onDragEndCard: (id: string, point: { x: number; y: number }) => void;
@@ -24,26 +29,57 @@ export function DraggablePoolCard({
   burned,
   revealed,
   lupyLeft,
+  leadMark = 'unverified',
+  leadAdvisory = 'none',
   onReveal,
   onPin,
+  onToggleRedHerring,
   onDragStartCard,
   onDragMoveCard,
   onDragEndCard,
 }: DraggablePoolCardProps) {
   const dragControls = useDragControls();
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [swipeX, setSwipeX] = useState(0);
   const canDrag = !burned;
   const displayCard = revealed
     ? card
     : { ...card, description: 'Zapieczętowany trop. Użyj lupy lub przypnij na tablicę.' };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (!canDrag || e.touches.length !== 1) return;
+    if ((e.target as HTMLElement).closest('button')) return;
+    touchStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - touchStartRef.current.x;
+    const dy = e.touches[0].clientY - touchStartRef.current.y;
+    // Ignore vertical scrolls so mobile scrolling stays effortless
+    if (Math.abs(dy) > Math.abs(dx) && Math.abs(swipeX) < 8) return;
+    const clamped = Math.max(-96, Math.min(96, dx));
+    setSwipeX(clamped);
+  };
+
+  const handleTouchEnd = () => {
+    if (swipeX >= 68) {
+      onPin();
+    } else if (swipeX <= -68 && onToggleRedHerring) {
+      onToggleRedHerring();
+    }
+    touchStartRef.current = null;
+    setSwipeX(0);
+  };
+
   return (
     <motion.div
       layout="position"
       initial={{ opacity: 0, y: 12, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
+      animate={{ opacity: 1, y: 0, x: swipeX * 0.45, scale: 1 }}
       transition={{
-        duration: 0.22,
-        delay: Math.min(index * 0.045, 0.18),
+        duration: swipeX !== 0 ? 0.04 : 0.22,
+        delay: swipeX !== 0 ? 0 : Math.min(index * 0.045, 0.18),
         ease: [0.16, 1, 0.3, 1],
       }}
       drag={canDrag}
@@ -63,12 +99,32 @@ export function DraggablePoolCard({
         if (target.closest('button')) return;
         dragControls.start(e);
       }}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
       onDragStart={() => onDragStartCard(card.id)}
       onDrag={(_, info: PanInfo) => onDragMoveCard(info.point)}
       onDragEnd={(_, info: PanInfo) => onDragEndCard(card.id, info.point)}
       data-testid={`evidence-pool-card-${card.id}`}
-      className={canDrag ? 'relative cursor-grab active:cursor-grabbing' : 'relative'}
+      className={canDrag ? 'relative cursor-grab touch-pan-y active:cursor-grabbing' : 'relative'}
     >
+      {swipeX > 24 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-2 left-2 z-10 flex items-center rounded-lg border border-[var(--accent)]/80 bg-zinc-950/95 px-2.5 font-mono-dossier text-[10px] font-bold uppercase text-[var(--accent)]"
+        >
+          <Pin className="mr-1 h-3.5 w-3.5" /> Przypnij
+        </div>
+      )}
+      {swipeX < -24 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-2 right-2 z-10 flex items-center rounded-lg border border-red-600/80 bg-zinc-950/95 px-2.5 font-mono-dossier text-[10px] font-bold uppercase text-red-300"
+        >
+          <AlertTriangle className="mr-1 h-3.5 w-3.5" /> Zmyłka?
+        </div>
+      )}
       <EvidenceCard
         card={displayCard}
         burned={burned}
@@ -87,6 +143,36 @@ export function DraggablePoolCard({
                 <Pin className="h-3.5 w-3.5" />
                 Przypnij
               </button>
+              {onToggleRedHerring && (
+                <button
+                  type="button"
+                  onClick={onToggleRedHerring}
+                  aria-pressed={leadMark === 'red_herring'}
+                  aria-label={`Oznacz jako możliwą zmyłkę: ${card.title}`}
+                  className={`inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 font-mono-dossier text-[10px] uppercase tracking-wider transition ${
+                    leadMark === 'red_herring'
+                      ? 'border-red-600/85 bg-red-950/60 font-bold text-red-200'
+                      : leadAdvisory === 'suspect_decoy'
+                        ? 'border-amber-600/75 bg-amber-950/35 text-amber-200'
+                        : leadAdvisory === 'proven_lead'
+                          ? 'border-emerald-700/70 bg-emerald-950/30 text-emerald-200'
+                          : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                  }`}
+                >
+                  {leadAdvisory === 'proven_lead' && leadMark !== 'red_herring' ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  {leadMark === 'red_herring'
+                    ? 'Zmyłka'
+                    : leadAdvisory === 'proven_lead'
+                      ? 'Pewny'
+                      : leadAdvisory === 'suspect_decoy'
+                        ? 'Zmyłka?'
+                        : 'Wątpliwy'}
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={`Przeciągnij trop na tablicę: ${card.title}`}

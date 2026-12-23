@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion, Reorder } from 'motion/react';
-import { Crosshair, Pin, Radio, Search } from 'lucide-react';
+import { AlertTriangle, Crosshair, Pin, Radio, Search } from 'lucide-react';
 import { audioEngine } from '@/src/lib/audio';
 import {
   isPointInsideRect,
@@ -10,7 +10,13 @@ import {
   normalizePinnedIds,
   partitionEvidenceForBoard,
 } from '@/src/lib/evidence-board';
+import {
+  assessEvidenceLead,
+  type LeadReliability,
+  type TwistEscalationCue,
+} from '@/src/lib/red-herrings';
 import { DraggablePoolCard, PinnedBoardCard } from './SoloBoardCards';
+import type { TestedPair } from '@/src/lib/solo-mechanics';
 import type { EvidenceCard as EvidenceCardType } from '@/src/types/game';
 
 interface SoloDossierBoardProps {
@@ -21,6 +27,10 @@ interface SoloDossierBoardProps {
   protectedEvidenceId?: string;
   canProtectEvidence?: boolean;
   leaksUnlocked?: string[];
+  testedPairs?: readonly TestedPair[];
+  totalSuspects?: number;
+  leadMarks?: Record<string, LeadReliability>;
+  twistCue?: TwistEscalationCue | null;
   lupyLeft: number;
   sfxEnabled: boolean;
   onRevealEvidence: (evId: string) => void;
@@ -28,6 +38,7 @@ interface SoloDossierBoardProps {
   onUnpinEvidence: (evId: string) => void;
   onReorderPinned: (nextIds: string[]) => void;
   onToggleProtect?: (evId: string) => void;
+  onToggleLeadMark?: (evId: string, next: LeadReliability) => void;
   onConfrontWithEvidence: (evId: string) => void;
 }
 
@@ -39,6 +50,10 @@ export function SoloDossierBoard({
   protectedEvidenceId,
   canProtectEvidence,
   leaksUnlocked = [],
+  testedPairs = [],
+  totalSuspects = 4,
+  leadMarks = {},
+  twistCue = null,
   lupyLeft,
   sfxEnabled,
   onRevealEvidence,
@@ -46,6 +61,7 @@ export function SoloDossierBoard({
   onUnpinEvidence,
   onReorderPinned,
   onToggleProtect,
+  onToggleLeadMark,
   onConfrontWithEvidence,
 }: SoloDossierBoardProps) {
   const dropZoneRef = useRef<HTMLDivElement>(null);
@@ -206,6 +222,30 @@ export function SoloDossierBoard({
           </span>
         </div>
 
+        {twistCue && twistCue.level !== 'calm' && (
+          <div
+            role="status"
+            data-testid="twist-escalation-cue"
+            className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs ${
+              twistCue.level === 'critical'
+                ? 'border-red-700/80 bg-red-950/35 text-red-100'
+                : 'border-amber-700/70 bg-amber-950/25 text-amber-100'
+            }`}
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+            <div>
+              <strong className="font-mono-dossier text-[10px] uppercase tracking-wider">
+                {twistCue.headline}
+              </strong>
+              <p className="mt-0.5 text-[11px] text-zinc-300">{twistCue.hint}</p>
+            </div>
+          </div>
+        )}
+
+        <p className="px-1 font-mono-dossier text-[10px] text-zinc-500 sm:hidden">
+          Gest: przesuń kartę w prawo, aby przypiąć · w lewo, aby oznaczyć zmyłkę.
+        </p>
+
         {poolCards.length === 0 ? (
           <div className="rounded-xl border border-zinc-800 bg-[var(--surface)]/80 p-5 text-center text-xs text-zinc-400">
             Wszystkie aktywne dowody z akt zostały przypięte na tablicę śledczą.
@@ -215,6 +255,7 @@ export function SoloDossierBoard({
             {poolCards.map((card, index) => {
               const burned = burnedEvidenceIds.includes(card.id) || Boolean(card.burned);
               const revealed = revealedEvidenceIds.includes(card.id) || card.isRevealed;
+              const assessment = assessEvidenceLead(card, testedPairs, totalSuspects);
               return (
                 <DraggablePoolCard
                   key={card.id}
@@ -223,11 +264,21 @@ export function SoloDossierBoard({
                   burned={burned}
                   revealed={revealed}
                   lupyLeft={lupyLeft}
+                  leadMark={leadMarks[card.id] ?? 'unverified'}
+                  leadAdvisory={assessment.advisory}
                   onReveal={() => onRevealEvidence(card.id)}
                   onPin={() => {
                     audioEngine.playSfx('click', sfxEnabled);
                     onPinEvidence(card.id);
                   }}
+                  onToggleRedHerring={
+                    onToggleLeadMark
+                      ? () => {
+                          audioEngine.playSfx('click', sfxEnabled);
+                          onToggleLeadMark(card.id, 'red_herring');
+                        }
+                      : undefined
+                  }
                   onDragStartCard={setDraggingId}
                   onDragMoveCard={handleDragMove}
                   onDragEndCard={handleDragEnd}

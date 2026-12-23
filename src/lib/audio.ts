@@ -97,8 +97,13 @@ class LoboAudioEngine {
   private ambientFilter: BiquadFilterNode | null = null;
   private ambientOscA: OscillatorNode | null = null;
   private ambientOscB: OscillatorNode | null = null;
+  private rainSource: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+  private crackleTimer: ReturnType<typeof setInterval> | null = null;
+  private sirenTimer: ReturnType<typeof setInterval> | null = null;
   private currentBank: AudioBank = 'crime';
   private baseAmbientGain = 0.06;
+  private currentTension = 20;
   private sfxGainScale = 1;
   private unlocked = false;
   private voices: SpeechSynthesisVoice[] = [];
@@ -302,6 +307,76 @@ class LoboAudioEngine {
     oscA.start();
     oscB.start();
 
+    // Procedural rain-on-glass filtered pink-ish noise bed
+    const sampleRate = ctx.sampleRate;
+    const bufferLen = sampleRate * 2;
+    const rainBuf = ctx.createBuffer(1, bufferLen, sampleRate);
+    const data = rainBuf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < bufferLen; i++) {
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.03 * white) / 1.03;
+      data[i] = lastOut * 2.4;
+    }
+    const rainSrc = ctx.createBufferSource();
+    rainSrc.buffer = rainBuf;
+    rainSrc.loop = true;
+
+    const rainBp = ctx.createBiquadFilter();
+    rainBp.type = 'bandpass';
+    rainBp.frequency.value = bank === 'scifi' ? 1400 : 1050;
+    rainBp.Q.value = 0.55;
+
+    const rainG = ctx.createGain();
+    rainG.gain.value = (this.speaking ? 0.012 : 0.032) * (bank === 'horror' ? 1.15 : 1);
+
+    rainSrc.connect(rainBp);
+    rainBp.connect(rainG);
+    rainG.connect(ctx.destination);
+    rainSrc.start();
+
+    // Subtle vintage vinyl / gramophone crackle pops
+    this.crackleTimer = setInterval(() => {
+      if (!this.ctx || !this.rainGain || Math.random() > 0.34) return;
+      const now = this.ctx.currentTime;
+      const popOsc = this.ctx.createOscillator();
+      const popGain = this.ctx.createGain();
+      popOsc.type = 'triangle';
+      popOsc.frequency.setValueAtTime(1600 + Math.random() * 1900, now);
+      popGain.gain.setValueAtTime(0.0001, now);
+      popGain.gain.exponentialRampToValueAtTime(0.012 * this.sfxGainScale, now + 0.002);
+      popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+      popOsc.connect(popGain);
+      popGain.connect(this.ctx.destination);
+      popOsc.start(now);
+      popOsc.stop(now + 0.02);
+    }, 650);
+
+    // Occasional distant noir siren sweep when tension >= 65%
+    this.sirenTimer = setInterval(() => {
+      if (!this.ctx || this.currentTension < 65 || this.speaking || Math.random() > 0.45) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(760, now + 1.4);
+      osc.frequency.exponentialRampToValueAtTime(490, now + 2.9);
+      lp.type = 'lowpass';
+      lp.frequency.value = 680;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.012 * this.sfxGainScale, now + 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 3.1);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 3.2);
+    }, 14000);
+
+    this.rainSource = rainSrc;
+    this.rainGain = rainG;
     this.ambientGain = gain;
     this.ambientFilter = filter;
     this.ambientOscA = oscA;
@@ -310,27 +385,40 @@ class LoboAudioEngine {
 
   public stopAmbient(): void {
     this.stopHeartbeatPulse();
+    if (this.crackleTimer) {
+      clearInterval(this.crackleTimer);
+      this.crackleTimer = null;
+    }
+    if (this.sirenTimer) {
+      clearInterval(this.sirenTimer);
+      this.sirenTimer = null;
+    }
     try {
       this.ambientOscA?.stop();
       this.ambientOscB?.stop();
+      this.rainSource?.stop();
     } catch {
       // Already stopped
     }
     this.ambientOscA?.disconnect();
     this.ambientOscB?.disconnect();
+    this.rainSource?.disconnect();
+    this.rainGain?.disconnect();
     this.ambientFilter?.disconnect();
     this.ambientGain?.disconnect();
     this.ambientOscA = null;
     this.ambientOscB = null;
+    this.rainSource = null;
+    this.rainGain = null;
     this.ambientFilter = null;
     this.ambientGain = null;
   }
 
   public updateTensionHeartbeat(tension: number, enabled: boolean): void {
+    this.currentTension = Math.max(0, Math.min(100, tension));
     this.stopHeartbeatPulse();
-    if (!enabled || tension < 45 || !this.unlocked) return;
-    const clamped = Math.max(0, Math.min(100, tension));
-    const bpm = Math.round(68 + (clamped / 100) * (136 - 68));
+    if (!enabled || this.currentTension < 45 || !this.unlocked) return;
+    const bpm = Math.round(68 + (this.currentTension / 100) * (136 - 68));
     const intervalMs = Math.max(430, Math.round(60000 / bpm));
     this.heartbeatTimer = setInterval(() => {
       this.playSfx('heartbeat', true);
