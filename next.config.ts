@@ -1,6 +1,7 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
+  // A standalone Node server is required: game logic and API routes run server-side.
   output: 'standalone',
   serverExternalPackages: ['pg', 'firebase-admin'],
   reactStrictMode: true,
@@ -11,15 +12,13 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
-  // Allow access to remote image placeholder.
   images: {
-    unoptimized: process.env.GITHUB_PAGES === 'true',
     remotePatterns: [
       {
         protocol: 'https',
         hostname: 'picsum.photos',
         port: '',
-        pathname: '/**', // This allows any path under the hostname
+        pathname: '/**',
       },
     ],
   },
