@@ -116,7 +116,7 @@ export function loadSoloActive(): SoloActiveState | null {
     phase: phase.data,
     finale: finale && finale !== null ? finale.data : null,
     round: asCount(data.round, 1, 1, 5),
-    lupyLeft: asCount(data.lupyLeft, 3, 0, 3),
+    lupyLeft: asCount(data.lupyLeft, 3, 0, 6),
     revealedEvidenceIds: asStringArray(data.revealedEvidenceIds),
     revealedNpcIds: asStringArray(data.revealedNpcIds),
     interrogationChoices: Array.isArray(data.interrogationChoices)
@@ -149,6 +149,10 @@ export function loadSoloActive(): SoloActiveState | null {
     confrontBonus: asCount(data.confrontBonus, 0, 0, 1000),
     customQuestionsUsed: asCount(data.customQuestionsUsed, 0, 0, 5),
     ambushFired: Boolean(data.ambushFired),
+    inspectedRoomSpots: asStringArray(data.inspectedRoomSpots).filter(
+      (s): s is 'phone' | 'clock' | 'board' | 'magnifier' | 'tumbler' | 'lamp' =>
+        ['phone', 'clock', 'board', 'magnifier', 'tumbler', 'lamp'].includes(s)
+    ),
   };
 }
 

@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   Flame,
   Layers,
   LogOut,
@@ -48,6 +49,8 @@ interface DirectorTopBarProps {
   roundMinutes: number;
   roundSecondsLeft: number;
   lupyLeft: number;
+  roomSearchFoundCount?: number;
+  onOpenRoomSearch?: () => void;
   onSelectTab: (id: SoloTabId) => void;
   onExit: () => void;
 }
@@ -64,6 +67,8 @@ export function DirectorTopBar({
   roundMinutes,
   roundSecondsLeft,
   lupyLeft,
+  roomSearchFoundCount = 0,
+  onOpenRoomSearch,
   onSelectTab,
   onExit,
 }: DirectorTopBarProps) {
@@ -176,12 +181,26 @@ export function DirectorTopBar({
           )}
 
           <span
-            title={`Dostępne lupy: ${lupyLeft}/3`}
+            title={`Dostępne lupy: ${lupyLeft}`}
             className="inline-flex items-center gap-1 rounded-md border border-[var(--accent)]/55 bg-zinc-950/90 px-2 py-1 text-[var(--accent)]"
           >
             <Search className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>{lupyLeft}/3</span>
+            <span>{lupyLeft > 3 ? lupyLeft : `${lupyLeft}/3`}</span>
           </span>
+
+          {onOpenRoomSearch && (
+            <button
+              type="button"
+              data-testid="open-room-search"
+              onClick={onOpenRoomSearch}
+              title={`Przeszukaj Pokój 3D (${roomSearchFoundCount}/4 tropów)`}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-amber-500/55 bg-amber-950/35 px-2 text-[10px] uppercase tracking-wider text-amber-200 transition hover:border-[var(--accent)] hover:bg-amber-950/60 hover:text-white"
+            >
+              <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+              <span className="hidden sm:inline">Pokój 3D</span>
+              <span className="text-[9px] text-[var(--accent)]">{roomSearchFoundCount}/4</span>
+            </button>
+          )}
 
           <button
             type="button"

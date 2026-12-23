@@ -776,6 +776,7 @@ export interface SoloActiveState {
   timelineResult?: { hits: number; total: number; bonusPoints: number; perfect: boolean; verdictNote: string; revealedContradiction?: string } | null;
   forensicsSamples?: ForensicSample[];
   currentObjective?: RoundObjective;
+  inspectedRoomSpots?: Array<'phone' | 'clock' | 'board' | 'magnifier' | 'tumbler' | 'lamp'>;
   finale: FinaleResponse | null;
 }
 

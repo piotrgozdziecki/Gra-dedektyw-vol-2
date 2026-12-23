@@ -61,6 +61,10 @@ const _currentLook = new THREE.Vector3(0.35, 0.92, -0.55);
 const _scratchColor = new THREE.Color();
 const _raycaster = new THREE.Raycaster();
 const _ndc = new THREE.Vector2();
+const _deskPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.08);
+const _deskHit = new THREE.Vector3();
+const _hoverBox = new THREE.Box3();
+const _hoverCenter = new THREE.Vector3();
 
 function createBokehDustTexture(): THREE.CanvasTexture {
   const size = 64;
@@ -435,6 +439,28 @@ export function NoirDesk3D({
       scene.add(disc);
     });
 
+    // Dynamic detective flashlight spotlight & pulsing hotspot hover halo ring (active in Room Search / Inspect)
+    const searchSpot = new THREE.SpotLight(0xffe6b3, 0, 10, Math.PI * 0.16, 0.72, 1.35);
+    searchSpot.position.set(0.35, 3.1, 2.2);
+    searchSpot.target.position.set(0.35, 0.08, 0.1);
+    scene.add(searchSpot);
+    scene.add(searchSpot.target);
+
+    const hotspotRingGeo = track(new THREE.RingGeometry(0.24, 0.31, 32));
+    const hotspotRingMat = track(
+      new THREE.MeshBasicMaterial({
+        color: initialPalette.accentHex,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const hotspotRing = new THREE.Mesh(hotspotRingGeo, hotspotRingMat);
+    hotspotRing.rotation.x = -Math.PI / 2;
+    hotspotRing.visible = false;
+    scene.add(hotspotRing);
+
     // Soft glowing golden bokeh dust motes drifting inside lamp cone & window rays
     const dustCount = 72;
     const dustTex = track(createBokehDustTexture());
@@ -556,9 +582,28 @@ export function NoirDesk3D({
 
     let pointerX = 0;
     let pointerY = 0;
+    let inspectYaw = 0;
+    let inspectPitch = 0;
+    let inspectZoom = 0;
+    let draggingOrbit = false;
+    let dragMovedPx = 0;
+    let lastDragX = 0;
+    let lastDragY = 0;
+    let hoveredPropId: NoirPropId | null = null;
+    const propRecoil = new Map<NoirPropId, { group: THREE.Object3D; baseY: number; amp: number }>();
+
     const onPointerMove = (e: PointerEvent) => {
       pointerX = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       pointerY = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      if (draggingOrbit && stateRef.current.inspectMode) {
+        const dx = e.clientX - lastDragX;
+        const dy = e.clientY - lastDragY;
+        dragMovedPx += Math.hypot(dx, dy);
+        lastDragX = e.clientX;
+        lastDragY = e.clientY;
+        inspectYaw = THREE.MathUtils.clamp(inspectYaw - dx * 0.0085, -1.85, 1.85);
+        inspectPitch = THREE.MathUtils.clamp(inspectPitch + dy * 0.0055, -0.55, 0.85);
+      }
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
@@ -576,19 +621,35 @@ export function NoirDesk3D({
       if (!isBackdropTarget(e.target)) {
         if (isHoveringProp) {
           isHoveringProp = false;
+          hoveredPropId = null;
+          hotspotRing.visible = false;
           document.body.style.cursor = '';
         }
         return;
       }
       const now = performance.now();
-      if (now - lastHoverCheckMs < 90) return;
+      if (now - lastHoverCheckMs < 85) return;
       lastHoverCheckMs = now;
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
       _ndc.x = (e.clientX / w) * 2 - 1;
       _ndc.y = -(e.clientY / h) * 2 + 1;
       _raycaster.setFromCamera(_ndc, camera);
-      const hovering = _raycaster.intersectObjects(props.interactiveGroups, true).length > 0;
+      const hits = _raycaster.intersectObjects(props.interactiveGroups, true);
+      const hovering = hits.length > 0;
+      hoveredPropId = hovering ? (hits[0].object.userData?.noirProp as NoirPropId | undefined) ?? null : null;
+      if (hovering && hoveredPropId) {
+        const rootGroup = props.interactiveGroups.find((g) => g.userData?.noirProp === hoveredPropId);
+        if (rootGroup) {
+          _hoverBox.setFromObject(rootGroup);
+          _hoverBox.getCenter(_hoverCenter);
+          hotspotRing.position.set(_hoverCenter.x, Math.max(0.04, _hoverBox.min.y + 0.025), _hoverCenter.z);
+          hotspotRing.rotation.x = hoveredPropId === 'board' ? 0 : -Math.PI / 2;
+          hotspotRing.visible = true;
+        }
+      } else {
+        hotspotRing.visible = false;
+      }
       if (hovering !== isHoveringProp) {
         isHoveringProp = hovering;
         document.body.style.cursor = hovering ? 'pointer' : '';
@@ -597,6 +658,20 @@ export function NoirDesk3D({
     window.addEventListener('pointermove', onPointerHover, { passive: true });
 
     const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 || !isBackdropTarget(e.target)) return;
+      if (stateRef.current.inspectMode) {
+        draggingOrbit = true;
+        dragMovedPx = 0;
+        lastDragX = e.clientX;
+        lastDragY = e.clientY;
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+
+    const onPointerUp = (e: PointerEvent) => {
+      const wasDrag = draggingOrbit && dragMovedPx > 9;
+      draggingOrbit = false;
+      if (wasDrag) return;
       if (e.button !== 0 || !isBackdropTarget(e.target)) return;
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
@@ -610,11 +685,22 @@ export function NoirDesk3D({
       if (propId === 'lamp') {
         lampOn = !lampOn;
       }
+      const rootGroup = props.interactiveGroups.find((g) => g.userData?.noirProp === propId);
+      if (rootGroup) {
+        const prev = propRecoil.get(propId);
+        propRecoil.set(propId, { group: rootGroup, baseY: prev ? prev.baseY : rootGroup.position.y, amp: 0.085 });
+      }
       trauma = Math.min(1, trauma + (propId === 'gavel' || propId === 'phone' ? 0.28 : 0.14));
       flashPower = Math.min(1.5, flashPower + (propId === 'lamp' ? 0.5 : 0.35));
       emitNoirPropClick(propId);
     };
-    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerUp);
+
+    const onWheel = (e: WheelEvent) => {
+      if (!stateRef.current.inspectMode || !isBackdropTarget(e.target)) return;
+      inspectZoom = THREE.MathUtils.clamp(inspectZoom + e.deltaY * 0.0022, -1.55, 1.1);
+    };
+    window.addEventListener('wheel', onWheel, { passive: true });
 
     const onResize = () => {
       const w = container.clientWidth || window.innerWidth;
@@ -762,19 +848,50 @@ export function NoirDesk3D({
         props.volumetricMat.uniforms.uIntensity.value = 0.22 * lampBlend;
       }
 
-      // Camera choreography: breathing + parallax + inspect orbit + portrait responsive offset + trauma shake
+      // Camera choreography: breathing + parallax + Unity-style inspect drag orbit/zoom + flashlight + recoil
+      if (!curInspect) {
+        inspectYaw = THREE.MathUtils.damp(inspectYaw, 0, 3.8, delta);
+        inspectPitch = THREE.MathUtils.damp(inspectPitch, 0, 3.8, delta);
+        inspectZoom = THREE.MathUtils.damp(inspectZoom, 0, 3.8, delta);
+      }
+
+      searchSpot.intensity = THREE.MathUtils.damp(searchSpot.intensity, curInspect ? 8.2 : 0, 6.0, delta);
+      if (curInspect && searchSpot.intensity > 0.05) {
+        _ndc.set(pointerX, -pointerY);
+        _raycaster.setFromCamera(_ndc, camera);
+        if (_raycaster.ray.intersectPlane(_deskPlane, _deskHit)) {
+          searchSpot.target.position.x = THREE.MathUtils.damp(searchSpot.target.position.x, THREE.MathUtils.clamp(_deskHit.x, -4.5, 4.5), 10, delta);
+          searchSpot.target.position.z = THREE.MathUtils.damp(searchSpot.target.position.z, THREE.MathUtils.clamp(_deskHit.z, -2.5, 2.5), 10, delta);
+          searchSpot.target.position.y = 0.08;
+        }
+      }
+
+      if (hotspotRing.visible) {
+        hotspotRingMat.color.setHex(pal.accentHex);
+        hotspotRingMat.opacity = 0.52 + Math.sin(elapsed * 5.2) * 0.22;
+        const pulseScale = 1 + Math.sin(elapsed * 4.2) * 0.08;
+        hotspotRing.scale.set(pulseScale, pulseScale, 1);
+      } else {
+        hotspotRingMat.opacity = 0;
+      }
+
+      propRecoil.forEach((rec) => {
+        rec.amp = THREE.MathUtils.damp(rec.amp, 0, 11.0, delta);
+        rec.group.position.y = rec.baseY + rec.amp;
+      });
+
       const preset = getCameraPreset(curStage);
       const responsiveOffset = computeResponsiveCameraOffset(curStage, camera.aspect);
-      const orbitX = curInspect ? 1.55 : 0.42;
-      const orbitY = curInspect ? 0.52 : 0.16;
+      const orbitX = curInspect ? 0.55 : 0.42;
+      const orbitY = curInspect ? 0.22 : 0.16;
       const breatheX = motionOff ? 0 : Math.sin(elapsed * 0.34) * 0.08;
       const breatheY = motionOff ? 0 : Math.cos(elapsed * 0.27) * 0.04;
       _targetPos.set(
-        preset.pos[0] + responsiveOffset.x + (motionOff ? 0 : pointerX * orbitX + breatheX),
-        preset.pos[1] + responsiveOffset.y - (motionOff ? 0 : pointerY * orbitY + breatheY),
-        preset.pos[2] + responsiveOffset.z
+        preset.pos[0] + responsiveOffset.x + inspectYaw + (motionOff ? 0 : pointerX * orbitX + breatheX),
+        preset.pos[1] + responsiveOffset.y + inspectPitch - (motionOff ? 0 : pointerY * orbitY + breatheY),
+        preset.pos[2] + responsiveOffset.z + inspectZoom
       );
-      _lookAt.set(...preset.target);
+      _lookAt.set(preset.target[0] + inspectYaw * 0.35, preset.target[1], preset.target[2]);
       const desiredFov = preset.fov + responsiveOffset.fovDelta;
 
       if (motionOff) {
@@ -871,6 +988,8 @@ export function NoirDesk3D({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointermove', onPointerHover);
       window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
       document.body.style.cursor = '';
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);

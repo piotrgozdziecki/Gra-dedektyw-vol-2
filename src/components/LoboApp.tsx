@@ -89,6 +89,7 @@ export function LoboApp() {
   const [firebaseModalOpen, setFirebaseModalOpen] = useState(false);
   const [passPlayOpen, setPassPlayOpen] = useState(false);
   const [inspectMode, setInspectMode] = useState(false);
+  const [soloRoomSearch, setSoloRoomSearch] = useState(false);
   const [previewTheme, setPreviewTheme] = useState<ThemeSlug | null>(null);
   const [previewStage, setPreviewStage] = useState<NoirCameraStage | null>(null);
   const [savedSolo, setSavedSolo] = useState<SoloActiveState | null>(null);
@@ -169,6 +170,7 @@ export function LoboApp() {
   const startSoloCase = async (overrideSettings?: GameSettings) => {
     if (loading) return;
     const cfg = overrideSettings ?? settings;
+    setSoloRoomSearch(false);
     setLoading(true);
     setErrorMsg('');
     try {
@@ -364,6 +366,7 @@ export function LoboApp() {
 
   const handleSoloFinished = (finale: FinaleResponse) => {
     if (!soloActive) return;
+    setSoloRoomSearch(false);
     setSoloActive({ ...soloActive, phase: 'finale', finale });
     setSavedSolo(null);
     saveSoloActive(null);
@@ -549,11 +552,15 @@ export function LoboApp() {
   }
 
   const isOnTitleScreen = !soloActive && !multiSession && !passPlayOpen;
-  const activeScrim = isOnTitleScreen ? (inspectMode ? 'inspect' : 'title') : 'gameplay';
+  const activeInspect = soloRoomSearch || (isOnTitleScreen && inspectMode);
+  const activeScrim = activeInspect ? 'inspect' : isOnTitleScreen ? 'title' : 'gameplay';
 
   return (
     <MotionConfig reducedMotion={settings.reducedMotion ? 'always' : 'user'}>
-    <div className="relative min-h-dvh bg-[var(--bg)] text-[var(--ink)]">
+    <div
+      data-noir-backdrop="true"
+      className={`relative min-h-dvh bg-[var(--bg)] text-[var(--ink)] ${activeInspect ? 'touch-none select-none' : ''}`}
+    >
       {showIntro && (
         <NoirIntroCinematic
           themeLabel={getThemeMeta(effectiveTheme).label}
@@ -567,11 +574,14 @@ export function LoboApp() {
         tension={currentTension}
         stage={activeStage}
         reducedMotion={settings.reducedMotion}
-        inspectMode={isOnTitleScreen && inspectMode}
+        inspectMode={activeInspect}
         scrim={activeScrim}
       />
 
-      <main className={`relative z-10 mx-auto w-full ${isOnTitleScreen ? 'min-h-dvh' : 'max-w-[1480px] px-3.5 pb-14 pt-2.5 sm:px-6 sm:pt-4 2xl:px-8'}`}>
+      <main
+        data-noir-backdrop="true"
+        className={`relative z-10 mx-auto w-full ${isOnTitleScreen ? 'min-h-dvh' : 'max-w-[1480px] px-3.5 pb-14 pt-2.5 sm:px-6 sm:pt-4 2xl:px-8'}`}
+      >
         {storageWarning && (
           <div
             role="alert"
@@ -612,10 +622,12 @@ export function LoboApp() {
             sfxEnabled={soloActive.settings.sfxEnabled}
             fallbackBadge={soloActive.caseData.fallbackUsed}
             onNewCase={() => {
+              setSoloRoomSearch(false);
               setSceneStage(null);
               void startSoloCase(soloActive.settings);
             }}
             onBackHome={() => {
+              setSoloRoomSearch(false);
               setSceneStage(null);
               setSoloActive(null);
             }}
@@ -624,6 +636,7 @@ export function LoboApp() {
           <SoloGameView
             active={soloActive}
             onSceneStageChange={setSceneStage}
+            onRoomSearchChange={setSoloRoomSearch}
             onUpdate={(next) => {
               setSoloActive(next);
               setSavedSolo(next);
@@ -638,6 +651,7 @@ export function LoboApp() {
             }}
             onFinished={handleSoloFinished}
             onExit={() => {
+              setSoloRoomSearch(false);
               setSceneStage(null);
               setSavedSolo(soloActive);
               const saved = saveSoloActive(soloActive);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import { ArrowRight, Clock, FileText, FlaskConical, FolderSearch, Gavel, Network, PhoneCall, Sparkles, Users } from 'lucide-react';
 import { audioEngine } from '@/src/lib/audio';
@@ -44,6 +44,13 @@ import { SoloInterrogateView } from './SoloInterrogateView';
 import { StingerOverlay } from './StingerOverlay';
 import { NoirInterludeModal } from './NoirInterludeModal';
 import { CaseEventPanel } from './CaseEventPanel';
+import { SoloRoomSearchOverlay } from './SoloRoomSearchOverlay';
+import {
+  generateRoomClues,
+  inspectRoomSpot,
+  type RoomClueItem,
+  type RoomHotspotId,
+} from '@/src/lib/room-search';
 import type { NoirCameraStage } from '@/src/lib/noir-scene-config';
 import {
   applyInterrogationModifiers,
@@ -57,6 +64,7 @@ import type { FinaleResponse, InterrogationApproach, SoloActiveState } from '@/s
 interface SoloGameViewProps {
   active: SoloActiveState;
   onSceneStageChange?: (stage: NoirCameraStage) => void;
+  onRoomSearchChange?: (open: boolean) => void;
   onUpdate: (next: SoloActiveState) => void;
   onFinished: (finale: FinaleResponse) => void;
   onExit: () => void;
@@ -65,6 +73,7 @@ interface SoloGameViewProps {
 export function SoloGameView({
   active,
   onSceneStageChange,
+  onRoomSearchChange,
   onUpdate,
   onFinished,
   onExit,
@@ -77,6 +86,18 @@ export function SoloGameView({
   const [aceTone, setAceTone] = useState<'hit' | 'backfire' | 'safe' | null>(null);
   const [aceBusy, setAceBusy] = useState(false);
   const [cardsOpen, setCardsOpen] = useState(false);
+  const [roomSearchOpen, setRoomSearchOpen] = useState(false);
+  const [activeRoomFinding, setActiveRoomFinding] = useState<RoomClueItem | null>(null);
+  const roomClues = useMemo(() => generateRoomClues(caseData), [caseData]);
+  const inspectedRoomSpots = useMemo(
+    () => (active.inspectedRoomSpots ?? []) as RoomHotspotId[],
+    [active.inspectedRoomSpots]
+  );
+
+  useEffect(() => {
+    onRoomSearchChange?.(roomSearchOpen);
+    return () => onRoomSearchChange?.(false);
+  }, [roomSearchOpen, onRoomSearchChange]);
 
   const hasPendingEvent = Boolean(active.activeEvent);
   useEffect(() => {
@@ -94,47 +115,6 @@ export function SoloGameView({
 
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [dismissedTwistCount, setDismissedTwistCount] = useState(active.twistHistory.length);
-
-  useEffect(() => {
-    if (settings.mode !== 'solo_noir') return;
-    return subscribeNoirPropClick((prop) => {
-      if (prop === 'lamp') {
-        audioEngine.playSfx('lampClick', settings.sfxEnabled);
-        triggerNoirPulse({ trauma: 0.08, flashStrength: 0.45, focusBoost: 0.8 });
-      } else if (prop === 'board') {
-        audioEngine.playSfx('threadPull', settings.sfxEnabled);
-        setTab('notatka');
-        setAnalysisTab('threads');
-      } else if (prop === 'dossier') {
-        audioEngine.playSfx('click', settings.sfxEnabled);
-        setTab('akta');
-      } else if (prop === 'tape') {
-        audioEngine.playSfx('leakRadio', settings.sfxEnabled);
-        setTab('podejrzani');
-      } else if (prop === 'magnifier') {
-        audioEngine.playSfx('click', settings.sfxEnabled);
-        setTab('notatka');
-        setAnalysisTab('lab');
-      } else if (prop === 'gavel') {
-        audioEngine.playSfx('gavel', settings.sfxEnabled);
-        setTab('werdykt');
-      } else if (prop === 'phone') {
-        audioEngine.playSfx('alarm', settings.sfxEnabled);
-        if (hasPendingEvent) {
-          setEventModalOpen(true);
-        } else {
-          setTab('akta');
-        }
-      } else if (prop === 'clock') {
-        audioEngine.playSfx('click', settings.sfxEnabled);
-        setTab('notatka');
-        setAnalysisTab('timeline');
-      } else if (prop === 'tumbler') {
-        audioEngine.playSfx('coinClink', settings.sfxEnabled);
-        triggerNoirPulse({ trauma: 0.04, flashStrength: 0.25, focusBoost: 0.4 });
-      }
-    });
-  }, [settings.mode, settings.sfxEnabled, hasPendingEvent]);
   const [culpritId, setCulpritId] = useState(caseData.suspects[0]?.id ?? '');
   const [motive, setMotive] = useState(caseData.motiveOptions[0] ?? '');
   const [method, setMethod] = useState(caseData.methodOptions[0] ?? '');
@@ -216,7 +196,92 @@ export function SoloGameView({
 
   const errorAlert = <SoloErrorBanner errorMsg={errorMsg} onDismiss={() => setErrorMsg('')} />;
 
-  // Keyboard bindings for Solo Noir director flow (1–4 Acts, T Twist, K Cards, Esc)
+  const activeRef = useRef(active);
+  const onUpdateRef = useRef(onUpdate);
+  useEffect(() => {
+    activeRef.current = active;
+    onUpdateRef.current = onUpdate;
+  }, [active, onUpdate]);
+
+  useEffect(() => {
+    if (settings.mode !== 'solo_noir') return;
+    return subscribeNoirPropClick((prop) => {
+      if (roomSearchOpen) {
+        const current = activeRef.current;
+        const currentSpots = (current.inspectedRoomSpots ?? []) as RoomHotspotId[];
+        const outcome = inspectRoomSpot(prop, currentSpots, roomClues);
+        if (outcome.clue) {
+          setActiveRoomFinding(outcome.clue);
+        }
+        if (outcome.newlyFound && outcome.clue) {
+          audioEngine.playSfx(
+            outcome.shouldUnlockExtraClue ? 'stampSlam' : 'coinClink',
+            settings.sfxEnabled
+          );
+          audioEngine.vibrate(25);
+          triggerNoirPulse({ trauma: 0.08, flashStrength: 0.45, focusBoost: 0.7 });
+          if (outcome.shouldUnlockExtraClue) {
+            setStinger({
+              label: 'DODATKOWA LUPA!',
+              sub: 'Znaleziono 3 tropy w pokoju 3D (+1 lupa)',
+            });
+            setTimeout(() => setStinger(null), 1500);
+          }
+          onUpdateRef.current({
+            ...current,
+            inspectedRoomSpots: outcome.nextInspected,
+            lupyLeft: outcome.shouldUnlockExtraClue ? Math.min(6, current.lupyLeft + 1) : current.lupyLeft,
+            confrontBonus: (current.confrontBonus ?? 0) + outcome.bonusPoints,
+            actionLog: [
+              `[Pokój 3D] ${outcome.clue.spotTitle}: ${outcome.clue.finding} (+${outcome.bonusPoints} pkt)`,
+              ...current.actionLog,
+            ].slice(0, 12),
+          });
+        } else {
+          audioEngine.playSfx('click', settings.sfxEnabled);
+        }
+        return;
+      }
+
+      if (prop === 'lamp') {
+        audioEngine.playSfx('lampClick', settings.sfxEnabled);
+        triggerNoirPulse({ trauma: 0.08, flashStrength: 0.45, focusBoost: 0.8 });
+      } else if (prop === 'board') {
+        audioEngine.playSfx('threadPull', settings.sfxEnabled);
+        setTab('notatka');
+        setAnalysisTab('threads');
+      } else if (prop === 'dossier') {
+        audioEngine.playSfx('click', settings.sfxEnabled);
+        setTab('akta');
+      } else if (prop === 'tape') {
+        audioEngine.playSfx('leakRadio', settings.sfxEnabled);
+        setTab('podejrzani');
+      } else if (prop === 'magnifier') {
+        audioEngine.playSfx('click', settings.sfxEnabled);
+        setTab('notatka');
+        setAnalysisTab('lab');
+      } else if (prop === 'gavel') {
+        audioEngine.playSfx('gavel', settings.sfxEnabled);
+        setTab('werdykt');
+      } else if (prop === 'phone') {
+        audioEngine.playSfx('alarm', settings.sfxEnabled);
+        if (hasPendingEvent) {
+          setEventModalOpen(true);
+        } else {
+          setTab('akta');
+        }
+      } else if (prop === 'clock') {
+        audioEngine.playSfx('click', settings.sfxEnabled);
+        setTab('notatka');
+        setAnalysisTab('timeline');
+      } else if (prop === 'tumbler') {
+        audioEngine.playSfx('coinClink', settings.sfxEnabled);
+        triggerNoirPulse({ trauma: 0.04, flashStrength: 0.25, focusBoost: 0.4 });
+      }
+    });
+  }, [settings.mode, settings.sfxEnabled, hasPendingEvent, roomSearchOpen, roomClues, setStinger]);
+
+  // Keyboard bindings for Solo Noir director flow (1–4 Acts, T Twist, K Cards, R Pokój 3D, Esc)
   const canTriggerTwistKey =
     settings.mode === 'solo_noir' &&
     !busy &&
@@ -243,6 +308,13 @@ export function SoloGameView({
         setCardsOpen((prev) => !prev);
         return;
       }
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        setEventModalOpen(false);
+        setCardsOpen(false);
+        setRoomSearchOpen((prev) => !prev);
+        return;
+      }
       if ((e.key === 't' || e.key === 'T') && canTriggerTwistKey) {
         e.preventDefault();
         if (hasPendingEvent) setEventModalOpen(true);
@@ -250,7 +322,9 @@ export function SoloGameView({
         return;
       }
       if (e.key === 'Escape') {
-        if (eventModalOpen) {
+        if (roomSearchOpen) {
+          setRoomSearchOpen(false);
+        } else if (eventModalOpen) {
           setEventModalOpen(false);
         } else if (cardsOpen) {
           setCardsOpen(false);
@@ -261,7 +335,7 @@ export function SoloGameView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [settings.mode, canTriggerTwistKey, hasPendingEvent, eventModalOpen, cardsOpen, triggerTwist, onExit]);
+  }, [settings.mode, canTriggerTwistKey, hasPendingEvent, roomSearchOpen, eventModalOpen, cardsOpen, triggerTwist, onExit]);
 
   const resolveSoloEvent = (choiceId: string) => {
     const event = active.activeEvent;
@@ -1049,14 +1123,23 @@ export function SoloGameView({
 
   return (
     <MotionConfig reducedMotion={settings.reducedMotion ? 'always' : 'user'}>
+      <StingerOverlay label={stinger?.label ?? null} subtext={stinger?.sub} onDismiss={() => setStinger(null)} />
+      {roomSearchOpen && (
+        <SoloRoomSearchOverlay
+          caseTitle={caseData.title}
+          clues={roomClues}
+          inspectedSpots={inspectedRoomSpots}
+          activeFinding={activeRoomFinding}
+          onClose={() => setRoomSearchOpen(false)}
+        />
+      )}
       <motion.div
         key={active.gameId}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24, ease: boardEase }}
-        className={`noir-investigation-shell mx-auto flex max-w-5xl flex-col gap-3 pb-24 md:pb-6 ${shaking ? 'screen-shake' : ''}`}
+        className={`noir-investigation-shell mx-auto max-w-5xl flex-col gap-3 pb-24 md:pb-6 ${roomSearchOpen ? 'hidden' : 'flex'} ${shaking ? 'screen-shake' : ''}`}
       >
-        <StingerOverlay label={stinger?.label ?? null} subtext={stinger?.sub} onDismiss={() => setStinger(null)} />
         {active.twistHistory.length > dismissedTwistCount && active.twistHistory[0] && (
           <NoirInterludeModal
             isOpen
@@ -1089,6 +1172,13 @@ export function SoloGameView({
           roundMinutes={settings.roundMinutes}
           roundSecondsLeft={roundSecondsLeft}
           lupyLeft={active.lupyLeft}
+          roomSearchFoundCount={inspectedRoomSpots.length}
+          onOpenRoomSearch={() => {
+            setEventModalOpen(false);
+            setCardsOpen(false);
+            setRoomSearchOpen(true);
+            audioEngine.playSfx('lampClick', settings.sfxEnabled);
+          }}
           onSelectTab={setTab}
           onExit={onExit}
         />
@@ -1291,7 +1381,7 @@ export function SoloGameView({
           )}
         </motion.div>
 
-        <div className="sticky bottom-[76px] z-30 mt-2 space-y-2 md:bottom-2">
+        <div className="relative z-20 mt-2 space-y-2 md:sticky md:bottom-2 md:z-30">
           {cardsOpen && (
             <InvestigatorCardFan
               mode="solo_noir"
