@@ -27,6 +27,21 @@ Repozytorium jest przygotowane pod dwa środowiska GitHub:
 
 Po wpisaniu zmiennych Firebase w `.env.local` uruchamiaj kontener poleceniem `docker compose --env-file .env.local up --build -d`, aby przekazać je również do etapu kompilacji Next.js. Plik `.env.local` pozostaje w danym Codespace i jest ignorowany przez Git. Nie wklejaj kluczy do kodu, README, issue ani commitów.
 
+## Publiczne wdrożenie gry — Render
+
+Pełna gra wymaga serwera Next.js, dlatego nie może być uruchomiona w całości jako GitHub Pages. Repozytorium zawiera plik `render.yaml`, który definiuje usługę Docker w regionie Frankfurt.
+
+1. Zaloguj się do Render i wybierz **New → Blueprint**.
+2. Połącz konto GitHub, wybierz repozytorium `piotrgozdziecki/Gra-dedektyw-vol-2` i gałąź `main`.
+3. Render odczyta `render.yaml`, utworzy usługę `lobo-game` i zbuduje ją z głównego `Dockerfile`.
+4. W formularzu sekretów podaj wartości `GEMINI_API_KEY` i `OPENAI_API_KEY` (co najmniej jeden klucz). `APP_SECRET` zostanie wygenerowany automatycznie.
+5. Uzupełnij pięć wartości Firebase Web: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`. Projekt i baza mają domyślne identyfikatory zapisane w konfiguracji gry. Bez tych pięciu wartości gra uruchomi tryb Solo, ale pokoje Multi pozostaną wyłączone.
+6. Po wdrożeniu otwórz publiczny adres `onrender.com) pokazany na stronie usługi. Kontrola zdrowia działa pod `/api/health`.
+
+Wdrożenie jest powiązane z gałęzią `main` i ma ustawienie `autoDeployTrigger: checksPass`: Render publikuje nowy commit dopiero po przejściu kontroli GitHub Actions. Nie wymaga Vercela ani ręcznego kopiowania obrazu kontenera.
+
+**Plan Free:** usługa publiczna działa bez opłaty za instancję, ale po 15 minutach bez ruchu zostaje uśpiona. Pierwsze wejście po uśpieniu może potrzebować około minuty na uruchomienie. Aby gra była stale gotowa bez wybudzania, zmień plan usługi na płatny.
+
 ## Uruchomienie jako kontener
 
 W środowisku z Docker Engine i Docker Compose v2:
