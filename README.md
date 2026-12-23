@@ -84,14 +84,17 @@ Zmiany `APP_SECRET` mogą uniemożliwić odszyfrowanie wcześniej zapisanych dan
 
 Konfiguracja Firebase dołączona wcześniej do repozytorium wskazywała inny projekt. Została wyczyszczona, żeby gra nie zapisywała pokoi ani danych graczy w obcej bazie. **Nie wpisuj tutaj konfiguracji z innej aplikacji.**
 
-Aby uruchomić Multi, pobierz konfigurację Web z projektu Firebase przeznaczonego dla tej gry i ustaw komplet zmiennych:
-`NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_FIREBASE_DATABASE_ID`.
+Aby uruchomić Multi, pobierz konfigurację Web z projektu Firebase przeznaczonego dla tej gry. Pięć wartości z konfiguracji Web ustaw jako:
+`NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`.
+Identyfikator projektu gry (`NEXT_PUBLIC_FIREBASE_PROJECT_ID=gen-lang-client-0740045763`) i identyfikator dedykowanej bazy (`NEXT_PUBLIC_FIREBASE_DATABASE_ID=ai-studio-lobogame-62531563-a326-4b04-b2c9-73a20b56b9e3`) są już ustawione jako domyślne wartości projektu.
 
-W Firebase włącz **Authentication → Anonymous**, włącz Google Authentication, jeśli ma działać logowanie Google, oraz opublikuj reguły z `firestore.rules`. Te same wartości ustaw:
+W Firebase włącz **Authentication → Anonymous**, włącz Google Authentication, jeśli ma działać logowanie Google, oraz opublikuj reguły z `firestore.rules`. Pięć wartości z konfiguracji Web ustaw:
 - lokalnie w `.env.local` przed uruchomieniem;
 - jako GitHub Actions repository secrets pod tymi samymi nazwami — są używane jako argumenty builda kontenera, ponieważ Next.js osadza zmienne `NEXT_PUBLIC_*` w kodzie przeglądarki.
 
-To publiczna konfiguracja klienta Firebase, a nie hasło dostępu do serwera. Dostęp do danych kontrolują Firebase Security Rules. Bez kompletnej konfiguracji Firebase można uruchomić i testować grę solo; pokoje Multi pozostaną niedostępne.
+W środowisku uruchomieniowym serwera ustaw komplet siedmiu zmiennych `NEXT_PUBLIC_FIREBASE_*`, aby endpoint diagnostyczny i obsługa Multi widziały tę samą konfigurację. Jeżeli zmienisz projekt lub bazę, zaktualizuj również domyślne wartości w `firebase-applet-config.json`, `Dockerfile` i `compose.yaml`.
+
+To publiczna konfiguracja klienta Firebase, a nie hasło dostępu do serwera. Dostęp do danych kontrolują Firebase Security Rules. Bez kompletu konfiguracji klienta można uruchomić i testować grę solo; pokoje Multi pozostaną niedostępne.
 
 ## Lokalne kontrole jakości
 
