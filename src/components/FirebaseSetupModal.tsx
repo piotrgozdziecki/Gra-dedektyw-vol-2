@@ -32,16 +32,16 @@ export function FirebaseSetupModal({ open, onClose, onPlaySolo }: FirebaseSetupM
         </div>
 
         <p className="mt-3 text-sm leading-relaxed text-[var(--ink-muted)]">
-          Aplikacja działa online, ale pokoje dla 2–12 graczy potrzebują konfiguracji Firebase. Używamy już
-          istniejącego projektu Google AI Studio — nie twórz drugiego projektu ani nowej bazy.
+          Tryb Solo działa bez Firebase. Pokoje dla 2–12 graczy wymagają skonfigurowania klienta Firebase
+          należącego do projektu tej gry — nie używaj konfiguracji z innej aplikacji.
         </p>
 
         <ol className="mt-4 space-y-2 border border-[var(--border)] bg-[#0b0b0f] p-4 font-mono-dossier text-xs text-[var(--ink)]">
-          <li>1. Otwórz istniejący projekt Google AI Studio w Firebase Console.</li>
-          <li>2. W Authentication → Sign-in method włącz Anonymous.</li>
-          <li>3. W Firestore wybierz bazę AI Studio i opublikuj reguły z pliku firestore.rules.</li>
+          <li>1. Otwórz projekt Firebase przeznaczony dla LOBO.</li>
+          <li>2. W Authentication → Sign-in method włącz Anonymous. Włącz też Google, jeżeli ma być dostępne logowanie Google.</li>
+          <li>3. W Firestore otwórz bazę gry i opublikuj reguły z pliku firestore.rules.</li>
           <li>4. W Project settings → General → Your apps skopiuj konfigurację aplikacji Web.</li>
-          <li>5. Dodaj poniższe wartości jako GitHub Repository secrets.</li>
+          <li>5. Wpisz pięć poniższych wartości do .env.local i GitHub → Settings → Secrets and variables → Actions.</li>
         </ol>
 
         <div className="mt-3 rounded border border-[var(--border)] bg-[#0b0b0f] p-3 font-mono-dossier text-[10px] leading-relaxed text-zinc-300">
@@ -52,14 +52,16 @@ export function FirebaseSetupModal({ open, onClose, onPlaySolo }: FirebaseSetupM
           NEXT_PUBLIC_FIREBASE_APP_ID
         </div>
         <p className="mt-2 text-[10px] leading-relaxed text-[var(--ink-muted)]">
-          Identyfikator projektu i bazy AI Studio jest już wpisany w konfigurację wdrożenia. Nie musisz go
-          szukać ani dodawać jako sekretu.
+          ID projektu gry i ID dedykowanej bazy Firestore są prekonfigurowane. Jeśli projekt lub baza zostały
+          zmienione, zaktualizuj również NEXT_PUBLIC_FIREBASE_PROJECT_ID i NEXT_PUBLIC_FIREBASE_DATABASE_ID
+          w .env.local oraz w środowisku uruchomieniowym serwera.
         </p>
 
         <div className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-[var(--ink-muted)]">
           <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
-          Dodaj też VERCEL_TOKEN. Następnie GitHub → Actions → „Sync app configuration to Vercel & deploy” →
-          Run workflow. Konfiguracja zostanie przekazana do Vercel i wdrożona bez wpisywania jej do kodu.
+          Po zapisaniu konfiguracji w GitHub Actions nowy push do main uruchomi testy i zbuduje obraz gry.
+          Klucze AI oraz APP_SECRET ustawiaj wyłącznie w środowisku uruchomieniowym — nigdy w kodzie ani
+          w zmiennych NEXT_PUBLIC_*.
         </div>
 
         <div className="mt-5 flex flex-col gap-2 sm:flex-row">
