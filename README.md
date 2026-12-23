@@ -38,7 +38,7 @@ bun run secret:generate
 docker compose --env-file .env.local up --build -d
 ```
 
-Gra będzie dostępna pod `http://localhost:3000`. Kontener używa serwera Node.js 24 i artefaktu `output: standalone` Next.js. Sekrety są przekazywane w czasie uruchomienia z `.env.local`, a nie wbudowywane do obrazu.
+Gra będzie dostępna pod `http://localhost:3000`. Kontener używa serwera Node.js 22 LTS i artefaktu `output: standalone` Next.js. Sekrety są przekazywane w czasie uruchomienia z `.env.local`, a nie wbudowywane do obrazu.
 
 ## Automatyzacja GitHub Actions
 
