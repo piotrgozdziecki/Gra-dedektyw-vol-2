@@ -47,7 +47,6 @@ function upsertEnvValue(content: string, key: string, value: string): string {
 function main() {
   const args = new Set(process.argv.slice(2));
   const checkOnly = args.has('--check');
-  const printGh = args.has('--gh');
   const forceRotate = args.has('--rotate');
 
   const existingContent = readEnvFile(ENV_LOCAL_PATH);
@@ -69,17 +68,14 @@ function main() {
     fs.writeFileSync(ENV_LOCAL_PATH, updated, { encoding: 'utf8', mode: 0o600 });
     console.log('Zapisano nowy 256-bitowy APP_SECRET w .env.local (plik ignorowany przez Git).');
   } else {
-    console.log('Istniejący APP_SECRET w .env.local jest już silny. Użyj --rotate, aby go zmienić.');
+    console.log('Istniejący APP_SECRET jest już silny. Użyj --rotate, aby go zmienić.');
   }
 
-  console.log('\nNastępny krok (GitHub → Vercel):');
-  console.log('1. Otwórz GitHub → Settings → Secrets and variables → Actions → Repository secrets.');
-  console.log('2. Utwórz lub zaktualizuj sekret o nazwie APP_SECRET wartością z .env.local.');
-  if (printGh) {
-    console.log('   Alternatywnie przez GitHub CLI (bez zapisywania w historii powłoki):');
-    console.log('   grep "^APP_SECRET=" .env.local | cut -d= -f2- | tr -d \'"\' | gh secret set APP_SECRET');
-  }
-  console.log('3. Uruchom workflow „Sync app configuration to Vercel & deploy” w zakładce Actions.');
+  console.log('\nKonfiguracja środowiska uruchomieniowego:');
+  console.log('1. Uzupełnij w .env.local GEMINI_API_KEY albo OPENAI_API_KEY, aby włączyć generowanie spraw AI.');
+  console.log('2. Ten sam APP_SECRET zachowuj pomiędzy kolejnymi uruchomieniami tej instalacji.');
+  console.log('3. .env.local nie jest śledzony przez Git — nie kopiuj kluczy do kodu ani commitów.');
+  console.log('4. Docker Compose wczytuje zmienne z .env.local przy uruchomieniu kontenera.');
 }
 
 const entryFile = process.argv[1] ? path.resolve(process.argv[1]) : '';
