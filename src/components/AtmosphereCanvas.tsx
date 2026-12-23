@@ -2,6 +2,8 @@
 
 import { Component, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
+import heroDeskFallback from '@/src/assets/images/hero_noir_desk_1798042280390.jpg';
 import type { NoirCameraStage } from '@/src/lib/noir-scene-config';
 import type { ThemeSlug } from '@/src/types/game';
 
@@ -9,12 +11,25 @@ function NoirBackdropFallback() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0"
-      style={{
-        background:
-          'radial-gradient(ellipse at 68% 24%, rgba(217,119,6,0.18), transparent 52%), radial-gradient(ellipse at 28% 72%, rgba(185,28,28,0.12), transparent 52%), linear-gradient(180deg, #101014 0%, #09090b 100%)',
-      }}
-    />
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#09090b]"
+    >
+      <Image
+        src={heroDeskFallback}
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        referrerPolicy="no-referrer"
+        className="object-cover opacity-55"
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at 68% 24%, rgba(217,119,6,0.22), transparent 54%), radial-gradient(ellipse at 28% 72%, rgba(185,28,28,0.14), transparent 52%), linear-gradient(180deg, rgba(9,9,11,0.45) 0%, rgba(9,9,11,0.82) 100%)',
+        }}
+      />
+    </div>
   );
 }
 

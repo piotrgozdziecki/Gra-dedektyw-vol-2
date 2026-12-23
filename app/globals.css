@@ -692,3 +692,24 @@ body {
 .biometric-halo {
   animation: biometricHalo 2s ease-in-out infinite;
 }
+
+@keyframes portraitBreathe {
+  0%, 100% {
+    transform: scale(1) translateY(0px);
+  }
+  50% {
+    transform: scale(1.032) translateY(-1px);
+  }
+}
+
+.portrait-alive {
+  animation: portraitBreathe 4.6s ease-in-out infinite;
+  transform-origin: center 75%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait-alive {
+    animation: none;
+  }
+}
+

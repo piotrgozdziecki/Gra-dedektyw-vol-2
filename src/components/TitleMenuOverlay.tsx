@@ -8,8 +8,10 @@ import {
   Dice5,
   Eye,
   EyeOff,
+  Film,
   Fingerprint,
   History,
+  KeyRound,
   Play,
   QrCode,
   RotateCcw,
@@ -32,12 +34,15 @@ import {
 } from '@/src/lib/constants';
 import { audioEngine } from '@/src/lib/audio';
 import {
+  emitNoirPropClick,
   getRenderEngineQuality,
   setRenderEngineQuality,
   subscribeNoirPropClick,
   subscribeRenderEngineQuality,
+  type NoirPropId,
   type RenderEngineQuality,
 } from '@/src/engine/noir-engine-bus';
+import { PROP_LABELS_PL } from '@/src/lib/secrets';
 import type { NoirCameraStage } from '@/src/lib/noir-scene-config';
 import type { SettingsTab } from './SettingsDrawer';
 import { ThemeArtwork } from './ThemeArtwork';
@@ -67,6 +72,18 @@ const ENGINE_OPTIONS: Array<{ id: RenderEngineQuality; label: string }> = [
   { id: 'performance', label: 'Szybki' },
 ];
 
+const QUICK_PROP_CHIPS: readonly NoirPropId[] = [
+  'phone',
+  'clock',
+  'lamp',
+  'tape',
+  'tumbler',
+  'magnifier',
+  'gavel',
+  'board',
+  'dossier',
+];
+
 interface TitleMenuOverlayProps {
   settings: GameSettings;
   previewTheme: ThemeSlug | null;
@@ -94,6 +111,11 @@ interface TitleMenuOverlayProps {
   onOpenProfile: () => void;
   onOpenSettingsTab: (tab: SettingsTab) => void;
   onToggleMute: () => void;
+  secretUnlockedCount: number;
+  secretToast?: string;
+  onOpenIntro: () => void;
+  onOpenSecrets: () => void;
+  onPropInteract?: (prop: NoirPropId) => void;
 }
 
 function ModeIcon({ id }: { id: GameMode }) {
@@ -129,6 +151,11 @@ export function TitleMenuOverlay({
   onOpenProfile,
   onOpenSettingsTab,
   onToggleMute,
+  secretUnlockedCount,
+  secretToast,
+  onOpenIntro,
+  onOpenSecrets,
+  onPropInteract,
 }: TitleMenuOverlayProps) {
   const [drawer, setDrawer] = useState<ActiveDrawer>('none');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ThemeCategory>('all');
@@ -193,20 +220,14 @@ export function TitleMenuOverlay({
         audioEngine.playSfx('lampClick', settings.sfxEnabled);
       } else if (prop === 'dossier') {
         audioEngine.playSfx('stampSlam', settings.sfxEnabled);
-        onStartSolo();
       } else if (prop === 'board') {
         audioEngine.playSfx('threadPull', settings.sfxEnabled);
-        setDrawer('themes');
-        onPreviewStage('solo_akta');
       } else if (prop === 'tape') {
         audioEngine.playSfx('leakRadio', settings.sfxEnabled);
-        setDrawer('modes');
-        onPreviewStage('solo_podejrzani');
       } else if (prop === 'gavel') {
         audioEngine.playSfx('gavel', settings.sfxEnabled);
       } else if (prop === 'phone') {
         audioEngine.playSfx('alarm', settings.sfxEnabled);
-        onRollHell();
       } else if (prop === 'clock') {
         audioEngine.playSfx('coinClink', settings.sfxEnabled);
       } else if (prop === 'tumbler') {
@@ -214,8 +235,9 @@ export function TitleMenuOverlay({
       } else {
         audioEngine.playSfx('click', settings.sfxEnabled);
       }
+      onPropInteract?.(prop);
     });
-  }, [drawer, onPreviewStage, onRollHell, onStartSolo, settings.sfxEnabled]);
+  }, [drawer, onPropInteract, settings.sfxEnabled]);
 
   const handleEngineChange = (q: RenderEngineQuality) => {
     setRenderEngineQuality(q);
@@ -236,20 +258,28 @@ export function TitleMenuOverlay({
   const hasSavedGame = mounted && Boolean(savedSolo || (savedPassPlay && !savedPassPlay.finale));
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-5 sm:p-8 lg:p-12">
-      {/* Top quiet utility strip (no navbar, no pills) */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="pointer-events-auto flex items-center gap-3">
-          {inspectMode && (
-            <button
-              type="button"
-              onClick={onToggleInspect}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-md border border-zinc-700/80 bg-[#09090d]/90 px-3.5 text-xs font-medium text-zinc-100 transition hover:border-[var(--accent)]"
-            >
-              <EyeOff className="h-3.5 w-3.5 text-[var(--accent)]" />
-              Pokaż menu
-            </button>
-          )}
+    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between gap-4 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8 lg:p-10">
+      {/* Top quiet utility strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="menu-open-intro"
+            onClick={onOpenIntro}
+            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-zinc-800/90 bg-[#0a0a0e]/88 px-2.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent)] hover:text-white"
+          >
+            <Film className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span>Intro</span>
+          </button>
+          <button
+            type="button"
+            data-testid="menu-open-secrets"
+            onClick={onOpenSecrets}
+            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-zinc-800/90 bg-[#0a0a0e]/88 px-2.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent)] hover:text-white"
+          >
+            <KeyRound className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span className="tabular-nums">Sekrety {secretUnlockedCount}/4</span>
+          </button>
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
@@ -258,7 +288,7 @@ export function TitleMenuOverlay({
             onClick={onToggleInspect}
             aria-label={inspectMode ? 'Pokaż menu' : 'Ukryj menu i obejrzyj scenę 3D'}
             title="Widok 3D (H)"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-zinc-800/90 bg-[#0a0a0e]/85 text-zinc-300 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-zinc-800/90 bg-[#0a0a0e]/88 text-zinc-300 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
           >
             {inspectMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -266,7 +296,7 @@ export function TitleMenuOverlay({
             type="button"
             onClick={onToggleMute}
             aria-label={settings.subtitlesOnly ? 'Włącz dźwięk' : 'Wycisz lektora'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-zinc-800/90 bg-[#0a0a0e]/85 text-zinc-300 transition hover:border-[var(--accent)]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-zinc-800/90 bg-[#0a0a0e]/88 text-zinc-300 transition hover:border-[var(--accent)]"
           >
             {settings.subtitlesOnly ? (
               <VolumeX className="h-4 w-4 text-zinc-500" />
@@ -278,7 +308,7 @@ export function TitleMenuOverlay({
             type="button"
             onClick={onOpenHistory}
             aria-label="Archiwum spraw"
-            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-zinc-800/90 bg-[#0a0a0e]/85 px-2.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent)]"
+            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-zinc-800/90 bg-[#0a0a0e]/88 px-2.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent)]"
           >
             <History className="h-3.5 w-3.5 text-[var(--accent)]" />
             <span className="hidden tabular-nums sm:inline">
@@ -289,7 +319,7 @@ export function TitleMenuOverlay({
             type="button"
             onClick={onOpenProfile}
             aria-label="Profil gracza"
-            className="inline-flex h-10 items-center gap-2 rounded-md border border-zinc-800/90 bg-[#0a0a0e]/85 pl-1.5 pr-2.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent)]"
+            className="inline-flex h-10 items-center gap-2 rounded-md border border-zinc-800/90 bg-[#0a0a0e]/88 pl-1.5 pr-2.5 text-xs font-medium text-zinc-200 transition hover:border-[var(--accent)]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={displayAvatar} alt="" className="h-7 w-7 rounded-sm object-cover" />
@@ -300,26 +330,39 @@ export function TitleMenuOverlay({
             type="button"
             onClick={() => onOpenSettingsTab('intensity')}
             aria-label="Ustawienia"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-zinc-800/90 bg-[#0a0a0e]/85 text-zinc-300 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-zinc-800/90 bg-[#0a0a0e]/88 text-zinc-300 transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
           >
             <Settings className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Main left-anchored Game Title & Vertical Film-Menu Rail (keeps central/right 3D scene open!) */}
-      <AnimatePresence mode="wait">
-        {!inspectMode && (
-          <motion.div
-            key="title-main"
-            initial={{ opacity: 0, x: -18 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -18 }}
-            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-auto my-auto max-w-[440px] py-4"
+      {/* Live secret sequence discovery toast */}
+      {secretToast && (
+        <div
+          role="status"
+          className="pointer-events-auto mx-auto flex max-w-md items-center gap-2.5 rounded-lg border border-[var(--accent)]/70 bg-[#0d0c10]/95 px-3.5 py-2 text-xs text-amber-100 shadow-lg"
+        >
+          <KeyRound className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{secretToast}</span>
+          <button
+            type="button"
+            onClick={onOpenSecrets}
+            className="shrink-0 font-mono-dossier text-[10px] font-bold uppercase tracking-wider text-[var(--accent)] hover:underline"
           >
-            {/* Custom inline SVG title lockup */}
-            <div className="mb-5">
+            Otwórz
+          </button>
+        </div>
+      )}
+
+      {/* Main left-anchored Game Title & Minimalist Menu Rail — ALWAYS visible immediately (no opacity-0 gate!) */}
+      {!inspectMode && (
+        <div
+          data-testid="title-menu-rail"
+          className="pointer-events-auto my-auto w-full max-w-[400px] rounded-xl border border-zinc-800/65 bg-[#09090d]/72 p-4 shadow-2xl sm:border-transparent sm:bg-transparent sm:p-0 sm:shadow-none"
+        >
+          {/* Custom inline SVG title lockup */}
+          <div className="mb-4 sm:mb-5">
               <svg
                 viewBox="0 0 360 94"
                 role="img"
@@ -505,28 +548,58 @@ export function TitleMenuOverlay({
                 Pokój QR
               </button>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+
+            {/* Interactive 3D desk prop chips — quick access for mobile & secret cipher hunts */}
+            <div className="mt-4 border-t border-zinc-800/75 pt-3">
+              <div className="mb-2 flex items-center justify-between gap-2 font-mono-dossier text-[10px] uppercase tracking-widest text-zinc-400">
+                <span>Rekwizyty biurka 3D</span>
+                <button
+                  type="button"
+                  onClick={onOpenSecrets}
+                  className="text-[var(--accent)] hover:underline"
+                >
+                  Szyfr {secretUnlockedCount}/4
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_PROP_CHIPS.map((propId) => (
+                  <button
+                    key={propId}
+                    type="button"
+                    onClick={() => emitNoirPropClick(propId)}
+                    className="rounded border border-zinc-800/90 bg-[#0b0b10]/85 px-2 py-1 font-mono-dossier text-[10px] text-zinc-300 transition hover:border-[var(--accent)] hover:text-amber-200 active:scale-95"
+                  >
+                    {PROP_LABELS_PL[propId]}
+                  </button>
+                ))}
+              </div>
+            </div>
+        </div>
+      )}
 
       {inspectMode && (
-        <div className="pointer-events-auto fixed inset-x-6 bottom-20 z-30 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={onToggleInspect}
-            className="flex items-center gap-2 rounded-xl bg-[var(--accent)] px-6 py-3 font-mono-dossier text-xs font-bold uppercase tracking-widest text-[var(--accent-ink)] shadow-[0_0_30px_rgba(212,168,83,0.4)] transition hover:scale-105 active:scale-95"
-          >
-            <EyeOff className="h-4 w-4" />
-            <span>Pokaż menu główne</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onStartSolo()}
-            className="flex items-center gap-2 rounded-xl border border-amber-500/50 bg-zinc-950/90 px-6 py-3 font-mono-dossier text-xs font-bold uppercase tracking-widest text-amber-400 shadow-xl transition hover:bg-zinc-900 active:scale-95"
-          >
-            <Play className="h-4 w-4 fill-current" />
-            <span>Rozpocznij śledztwo</span>
-          </button>
+        <div className="pointer-events-auto my-auto flex flex-col items-center justify-center gap-3 self-center">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={onToggleInspect}
+              className="flex min-h-[44px] items-center gap-2 rounded-lg bg-[var(--accent)] px-5 font-display text-sm font-bold uppercase tracking-widest text-[var(--accent-ink)] shadow-lg transition hover:brightness-110 active:scale-95"
+            >
+              <EyeOff className="h-4 w-4" />
+              <span>Pokaż menu główne</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartSolo()}
+              className="flex min-h-[44px] items-center gap-2 rounded-lg border border-amber-500/55 bg-[#0b0b10]/90 px-5 font-display text-sm font-bold uppercase tracking-widest text-amber-300 shadow-lg transition hover:bg-zinc-900 active:scale-95"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              <span>Rozpocznij śledztwo</span>
+            </button>
+          </div>
+          <p className="font-mono-dossier text-[11px] text-zinc-300 [text-shadow:0_2px_8px_rgba(0,0,0,0.9)]">
+            Dotknij telefon, budzik, lampę lub młotek — biurko skrywa szyfr
+          </p>
         </div>
       )}
 

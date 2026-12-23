@@ -42,6 +42,7 @@ import { SoloForensicsPanel } from './SoloForensicsPanel';
 import { SoloActionView } from './SoloSubModes';
 import { SoloInterrogateView } from './SoloInterrogateView';
 import { StingerOverlay } from './StingerOverlay';
+import { NoirInterludeModal } from './NoirInterludeModal';
 import { CaseEventPanel } from './CaseEventPanel';
 import type { NoirCameraStage } from '@/src/lib/noir-scene-config';
 import {
@@ -92,6 +93,7 @@ export function SoloGameView({
   }, [tab, settings.mode, hasPendingEvent, onSceneStageChange]);
 
   const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [dismissedTwistCount, setDismissedTwistCount] = useState(active.twistHistory.length);
 
   useEffect(() => {
     if (settings.mode !== 'solo_noir') return;
@@ -1055,6 +1057,23 @@ export function SoloGameView({
         className={`noir-investigation-shell mx-auto flex max-w-5xl flex-col gap-3 pb-24 md:pb-6 ${shaking ? 'screen-shake' : ''}`}
       >
         <StingerOverlay label={stinger?.label ?? null} subtext={stinger?.sub} onDismiss={() => setStinger(null)} />
+        {active.twistHistory.length > dismissedTwistCount && active.twistHistory[0] && (
+          <NoirInterludeModal
+            isOpen
+            subtitle={`Zwrot akcji · Runda ${active.round}/${settings.rounds}`}
+            title={active.twistHistory[0].headline}
+            description={active.twistHistory[0].narration}
+            stingerLabel={
+              active.twistHistory[0].burnedEvidenceId
+                ? 'Uwaga: jeden z dowodów został zniszczony!'
+                : active.twistHistory[0].leakHint
+                  ? `Przeciek: ${active.twistHistory[0].leakHint}`
+                  : undefined
+            }
+            sfxEnabled={settings.sfxEnabled}
+            onDismiss={() => setDismissedTwistCount(active.twistHistory.length)}
+          />
+        )}
         {errorAlert}
         {eventModal}
 

@@ -1,158 +1,176 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Eye, FileText, Play, ShieldAlert } from 'lucide-react';
 import { audioEngine } from '@/src/lib/audio';
 
 interface NoirIntroCinematicProps {
+  themeLabel?: string;
+  reducedMotion?: boolean;
   onComplete: () => void;
   sfxEnabled?: boolean;
 }
 
-export function NoirIntroCinematic({ onComplete, sfxEnabled = true }: NoirIntroCinematicProps) {
-  const [phase, setPhase] = useState<number>(1);
-  const [skipped, setSkipped] = useState(false);
+export function NoirIntroCinematic({
+  themeLabel = 'Neo-Noir',
+  reducedMotion = false,
+  onComplete,
+  sfxEnabled = true,
+}: NoirIntroCinematicProps) {
+  const [phase, setPhase] = useState<number>(reducedMotion ? 3 : 1);
 
   useEffect(() => {
-    const t1 = setTimeout(() => {
-      if (phase === 1) setPhase(2);
-    }, 2800);
-    const t2 = setTimeout(() => {
-      if (phase === 2) setPhase(3);
-    }, 5600);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        audioEngine.playSfx('click', sfxEnabled);
+        onComplete();
+      }
     };
-  }, [phase]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onComplete, sfxEnabled]);
+
+  useEffect(() => {
+    if (reducedMotion || phase >= 3) return;
+    const t = window.setTimeout(() => {
+      setPhase((prev) => Math.min(3, prev + 1));
+    }, 2400);
+    return () => window.clearTimeout(t);
+  }, [phase, reducedMotion]);
 
   const handleFinish = () => {
     audioEngine.playSfx('click', sfxEnabled);
     audioEngine.startAmbient('crime');
-    setSkipped(true);
     onComplete();
   };
 
-  if (skipped) return null;
-
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#040406] px-6 py-12 text-zinc-100 select-none overflow-hidden"
-      >
-        {/* Background Atmosphere & Searchlight */}
-        <div className="absolute inset-0 pointer-events-none opacity-35 bg-[radial-gradient(circle_at_50%_20%,rgba(212,168,83,0.18),transparent_65%)]" />
-        <motion.div
-          animate={{
-            x: ['-20%', '20%', '-10%'],
-            opacity: [0.15, 0.3, 0.2],
-          }}
-          transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -top-40 left-1/2 h-[120vh] w-[90vw] -translate-x-1/2 rotate-12 bg-gradient-to-b from-amber-200/10 via-amber-500/5 to-transparent blur-3xl pointer-events-none"
-        />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Intro gry LOBO"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-y-auto bg-[#050508] px-5 py-8 text-zinc-100 select-none sm:px-8 sm:py-12"
+    >
+      {/* Pure radial gradient spotlight (no expensive blur-3xl over WebGL) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 24%, rgba(217,119,6,0.20), transparent 58%), radial-gradient(ellipse at 80% 80%, rgba(185,28,28,0.12), transparent 52%)',
+        }}
+      />
 
-        {/* Top Header */}
-        <div className="z-10 flex w-full max-w-4xl items-center justify-between font-mono-dossier text-xs uppercase tracking-widest text-amber-500/80">
-          <span className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 animate-pulse text-amber-400" />
-            Tajne Akta · Warszawa 1954
-          </span>
+      {/* Top Header */}
+      <div className="relative z-10 flex w-full max-w-4xl items-center justify-between gap-3 font-mono-dossier text-[11px] uppercase tracking-widest text-amber-400/90">
+        <span className="flex min-w-0 items-center gap-2 truncate">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+          <span className="truncate">Tajne Akta · {themeLabel}</span>
+        </span>
+        <button
+          type="button"
+          onClick={handleFinish}
+          className="shrink-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-zinc-200 transition hover:border-[var(--accent)] hover:text-white"
+        >
+          Pomiń [Esc]
+        </button>
+      </div>
+
+      {/* Center Cinematic Textbox */}
+      <div className="relative z-10 my-auto flex max-w-2xl flex-col items-center py-8 text-center">
+        <AnimatePresence mode="wait">
+          {phase === 1 && (
+            <motion.div
+              key="p1"
+              initial={{ opacity: 0.85, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22 }}
+              className="space-y-4"
+            >
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-amber-500/35 bg-amber-500/10 text-amber-400">
+                <FileText className="h-8 w-8" aria-hidden="true" />
+              </div>
+              <h2 className="font-display text-2xl font-bold uppercase tracking-wider text-zinc-100 sm:text-3xl">
+                Miasto spowite deszczem i dymem…
+              </h2>
+              <p className="font-mono-dossier text-sm text-zinc-400">
+                Klimat: {themeLabel}. Jedna noc, fałszywe alibi i ukryty szyfr na Twoim biurku.
+              </p>
+            </motion.div>
+          )}
+
+          {phase === 2 && (
+            <motion.div
+              key="p2"
+              initial={{ opacity: 0.85, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22 }}
+              className="space-y-4"
+            >
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-red-500/35 bg-red-950/40 text-red-400">
+                <Eye className="h-8 w-8" aria-hidden="true" />
+              </div>
+              <h2 className="font-display text-2xl font-bold uppercase tracking-wider text-amber-200 sm:text-3xl">
+                Każdy rekwizyt kryje wskazówkę
+              </h2>
+              <p className="font-mono-dossier text-sm text-zinc-400">
+                Przesłuchuj świadków, łącz czerwone nici i sprawdzaj kolejność kliknięć w przedmioty 3D.
+              </p>
+            </motion.div>
+          )}
+
+          {phase >= 3 && (
+            <motion.div
+              key="p3"
+              initial={{ opacity: 0.9, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.22 }}
+              className="space-y-6"
+            >
+              <div className="space-y-2">
+                <h1 className="font-display text-5xl font-bold uppercase tracking-[0.18em] text-amber-400 sm:text-7xl">
+                  LOBO
+                </h1>
+                <p className="font-mono-dossier text-xs font-semibold uppercase tracking-[0.25em] text-zinc-400">
+                  Tajne Akta Neo-Noir · {themeLabel}
+                </p>
+              </div>
+              <p className="mx-auto max-w-md font-mono-dossier text-xs leading-relaxed text-zinc-400">
+                Lampa płonie, telefon milczy tylko na chwilę. Wróć do biurka i otwórz sprawę.
+              </p>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleFinish}
+                  className="inline-flex min-h-[50px] items-center gap-3 rounded-xl bg-[var(--accent)] px-8 py-3 font-display text-base font-bold uppercase tracking-widest text-[var(--accent-ink)] shadow-lg transition hover:brightness-110 active:scale-[0.98]"
+                >
+                  <Play className="h-5 w-5 fill-current" aria-hidden="true" />
+                  <span>Wróć do biurka</span>
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Bottom Step Indicator */}
+      <div className="relative z-10 flex items-center gap-2">
+        {[1, 2, 3].map((step) => (
           <button
+            key={step}
             type="button"
-            onClick={handleFinish}
-            className="rounded border border-zinc-700/80 bg-zinc-900/85 px-3 py-1.5 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
-          >
-            Pomiń Intro [Esc]
-          </button>
-        </div>
-
-        {/* Center Cinematic Textbox */}
-        <div className="z-10 my-auto flex max-w-2xl flex-col items-center text-center">
-          <AnimatePresence mode="wait">
-            {phase === 1 && (
-              <motion.div
-                key="p1"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -16 }}
-                className="space-y-4"
-              >
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400">
-                  <FileText className="h-8 w-8 animate-pulse" />
-                </div>
-                <h2 className="font-mono-dossier text-xl font-bold uppercase tracking-wider text-zinc-300 sm:text-2xl">
-                  Miasto spowite deszczem i dymem...
-                </h2>
-                <p className="font-mono-dossier text-sm text-zinc-400">
-                  Portiernia na Pradze. Ciało portiera na betonowej podłodze. Każdy zegarek kłamie.
-                </p>
-              </motion.div>
-            )}
-
-            {phase === 2 && (
-              <motion.div
-                key="p2"
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -16 }}
-                className="space-y-4"
-              >
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-950/40 border border-red-500/30 text-red-400">
-                  <Eye className="h-8 w-8" />
-                </div>
-                <h2 className="font-mono-dossier text-xl font-bold uppercase tracking-wider text-amber-200 sm:text-2xl">
-                  Trzy alibi, cztery ukryte dowody
-                </h2>
-                <p className="font-mono-dossier text-sm text-zinc-400">
-                  Masz pięć rund, by połączyć czerwone nici, przesłuchać podejrzanych i uniknąć zasadzki.
-                </p>
-              </motion.div>
-            )}
-
-            {phase >= 3 && (
-              <motion.div
-                key="p3"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="space-y-6"
-              >
-                <div className="space-y-2">
-                  <h1 className="font-mono-dossier text-4xl font-extrabold uppercase tracking-widest text-amber-400 sm:text-6xl drop-shadow-[0_0_25px_rgba(212,168,83,0.35)]">
-                    LOBO
-                  </h1>
-                  <p className="font-mono-dossier text-xs font-semibold uppercase tracking-[0.25em] text-zinc-400">
-                    Tajne Akta Neo-Noir · Wersja HD
-                  </p>
-                </div>
-                <p className="mx-auto max-w-md font-mono-dossier text-xs text-zinc-400">
-                  Biurko czeka. Kawę nalano. Rozpocznij śledztwo w najwyższej rozdzielczości z pełnym post-processingiem i dźwiękiem środowiskowym.
-                </p>
-                <div className="pt-4">
-                  <button
-                    type="button"
-                    onClick={handleFinish}
-                    className="group inline-flex items-center gap-3 rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-amber-700 px-8 py-4 font-mono-dossier text-sm font-bold uppercase tracking-widest text-zinc-950 shadow-[0_0_35px_rgba(212,168,83,0.45)] transition hover:scale-105 active:scale-95"
-                  >
-                    <Play className="h-5 w-5 fill-zinc-950" />
-                    <span>Ocknij się przy biurku</span>
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-
-        {/* Bottom Footer Indicators */}
-        <div className="z-10 flex items-center gap-2 font-mono-dossier text-[10px] text-zinc-500">
-          <span>Fazowanie kinowe aktywne</span>
-          <span>·</span>
-          <span>Środowisko Web Audio v2</span>
-        </div>
-      </motion.div>
-    </AnimatePresence>
+            aria-label={`Krok intro ${step}`}
+            onClick={() => setPhase(step)}
+            className={`h-1.5 rounded-full transition-all ${
+              phase === step ? 'w-7 bg-[var(--accent)]' : 'w-2 bg-zinc-700 hover:bg-zinc-500'
+            }`}
+          />
+        ))}
+      </div>
+    </div>
   );
 }

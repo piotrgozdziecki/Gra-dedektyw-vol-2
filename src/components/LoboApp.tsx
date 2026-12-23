@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AtmosphereCanvas } from './AtmosphereCanvas';
 import { StampBadge } from './DossierSvg';
 import { FinaleView } from './FinaleView';
@@ -13,12 +13,23 @@ import { SettingsDrawer, type SettingsTab } from './SettingsDrawer';
 import { SoloGameView } from './SoloGameView';
 import { TitleMenuOverlay } from './TitleMenuOverlay';
 import { NoirIntroCinematic } from './NoirIntroCinematic';
+import { SecretVaultModal } from './SecretVaultModal';
+import type { NoirPropId } from '@/src/engine/noir-engine-bus';
 import type { NoirCameraStage } from '@/src/lib/noir-scene-config';
 import { audioEngine } from '@/src/lib/audio';
 import { fetchJsonWithRetry } from '@/src/lib/solo-api';
 import { createSvgAvatarDataUrl } from '@/src/lib/avatar';
-import { DEFAULT_SETTINGS, THEMES } from '@/src/lib/constants';
+import { DEFAULT_SETTINGS, THEMES, getThemeMeta } from '@/src/lib/constants';
 import { generateCaseEvent } from '@/src/lib/case-events';
+import {
+  advanceSecretSequence,
+  createInitialSecretState,
+  getSecretBonusLupy,
+  getUnlockedCount,
+  loadSecretsState,
+  saveSecretsState,
+  type SecretVaultState,
+} from '@/src/lib/secrets';
 import {
   authFetch,
   createRoomInFirestore,
@@ -59,7 +70,12 @@ import {
 
 export function LoboApp() {
   const [mounted, setMounted] = useState(false);
-  const [showIntro, setShowIntro] = useState(true);
+  const [showIntro, setShowIntro] = useState(false);
+  const [secretsOpen, setSecretsOpen] = useState(false);
+  const [secretsState, setSecretsState] = useState<SecretVaultState>(createInitialSecretState);
+  const [secretToast, setSecretToast] = useState('');
+  const secretBufferRef = useRef<NoirPropId[]>([]);
+  const toastTimerRef = useRef<number | null>(null);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [nick, setNick] = useState('');
   const [trait, setTrait] = useState('Trzyma pokerową twarz');
@@ -181,7 +197,7 @@ export function LoboApp() {
         phase: 'round',
         startedAt: Date.now(),
         round: 1,
-        lupyLeft: 3,
+        lupyLeft: 3 + getSecretBonusLupy(secretsState),
         revealedEvidenceIds: [],
         revealedNpcIds: [],
         notes: '',
@@ -251,12 +267,14 @@ export function LoboApp() {
     const savedProfile = loadProfile();
     const persistedSolo = loadSoloActive();
     const persistedPp = loadPassPlay();
+    const persistedSecrets = loadSecretsState();
     const params = new URLSearchParams(window.location.search);
     const roomParam = params.get('room');
     const shouldAutoStart = params.get('autostart') === '1' && !persistedSolo;
 
     queueMicrotask(() => {
       setMounted(true);
+      setSecretsState(persistedSecrets);
       setNick(savedProfile.nick);
       setTrait(savedProfile.trait);
       setColor(savedProfile.color);
@@ -538,6 +556,8 @@ export function LoboApp() {
     <div className="relative min-h-dvh bg-[var(--bg)] text-[var(--ink)]">
       {showIntro && (
         <NoirIntroCinematic
+          themeLabel={getThemeMeta(effectiveTheme).label}
+          reducedMotion={settings.reducedMotion}
           onComplete={() => setShowIntro(false)}
           sfxEnabled={settings.sfxEnabled}
         />
@@ -672,9 +692,44 @@ export function LoboApp() {
               if (nextMuted) audioEngine.stopSpeech();
               else audioEngine.unlockAndTest(settings.ambientEnabled, false, 'crime', settings.narrator, settings.speechRate);
             }}
+            secretUnlockedCount={getUnlockedCount(secretsState)}
+            secretToast={secretToast}
+            onOpenIntro={() => setShowIntro(true)}
+            onOpenSecrets={() => setSecretsOpen(true)}
+            onPropInteract={(prop) => {
+              const res = advanceSecretSequence(secretBufferRef.current, prop, secretsState);
+              secretBufferRef.current = res.nextBuffer;
+              if (res.unlockedDossier) {
+                setSecretsState(res.nextState);
+                saveSecretsState(res.nextState);
+                audioEngine.playSfx('stampSlam', settings.sfxEnabled);
+                setSecretToast(
+                  `Odblokowano Tajne Akta #${res.unlockedDossier.codeNumber}: ${res.unlockedDossier.title} (szyfr ${res.unlockedDossier.cipherFragment})`
+                );
+                if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+                toastTimerRef.current = window.setTimeout(() => setSecretToast(''), 6500);
+              } else if (res.matchedStep) {
+                audioEngine.playSfx('coinClink', settings.sfxEnabled);
+                setSecretToast('Coś kliknęło pod blatem… kontynuuj sekwencję rekwizytów.');
+                if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+                toastTimerRef.current = window.setTimeout(() => setSecretToast(''), 2600);
+              }
+            }}
           />
         )}
       </main>
+
+      <SecretVaultModal
+        open={secretsOpen}
+        state={secretsState}
+        sfxEnabled={settings.sfxEnabled}
+        onUnlockVault={() => {
+          const next = { ...secretsState, vaultOpened: true };
+          setSecretsState(next);
+          saveSecretsState(next);
+        }}
+        onClose={() => setSecretsOpen(false)}
+      />
 
       <SettingsDrawer
         key={settingsOpen ? `open-${settingsTab}` : 'closed'}

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
+import heroDeskFallback from '@/src/assets/images/hero_noir_desk_1798042280390.jpg';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
@@ -101,6 +103,10 @@ export function NoirDesk3D({
     if (!container || typeof window === 'undefined') return;
 
     const osReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isMobileDevice =
+      window.innerWidth <= 820 ||
+      window.matchMedia('(pointer: coarse)').matches ||
+      /Android|iPhone|iPad|iPod|Mobile/i.test(window.navigator.userAgent);
     const isSoftwareGl = (() => {
       try {
         const probe = document.createElement('canvas');
@@ -115,6 +121,7 @@ export function NoirDesk3D({
         return true;
       }
     })();
+    const useSafeDirectPath = isSoftwareGl || isMobileDevice;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -200,7 +207,7 @@ export function NoirDesk3D({
     scene.add(windowFill);
 
     let studioSoftbox: THREE.RectAreaLight | null = null;
-    if (!isSoftwareGl) {
+    if (!useSafeDirectPath) {
       RectAreaLightUniformsLib.init();
       studioSoftbox = new THREE.RectAreaLight(initialPalette.keyHex, 2.2, 3.4, 1.6);
       studioSoftbox.position.set(1.8, 3.0, 2.2);
@@ -471,15 +478,22 @@ export function NoirDesk3D({
     let filmPass: ShaderPass | null = null;
     let activeQuality: RenderEngineQuality = ensureInitialRenderQuality(isSoftwareGl);
 
-    if (!isSoftwareGl) {
-      composer = new EffectComposer(renderer);
-      composer.addPass(new RenderPass(scene, camera));
-      bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.38, 0.55, 0.72);
-      composer.addPass(bloomPass);
-      filmPass = new ShaderPass(NoirFilmGradeShader);
-      filmPass.uniforms.uTint.value.setHex(initialPalette.accentHex);
-      composer.addPass(filmPass);
-      composer.addPass(new OutputPass());
+    if (!useSafeDirectPath) {
+      try {
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.38, 0.55, 0.72);
+        composer.addPass(bloomPass);
+        filmPass = new ShaderPass(NoirFilmGradeShader);
+        filmPass.uniforms.uTint.value.setHex(initialPalette.accentHex);
+        composer.addPass(filmPass);
+        composer.addPass(new OutputPass());
+      } catch {
+        composer?.dispose();
+        composer = null;
+        bloomPass = null;
+        filmPass = null;
+      }
     }
 
     const fpsGuard = createFpsGuard({
@@ -498,7 +512,7 @@ export function NoirDesk3D({
       renderer.shadowMap.enabled = allowShadows;
       keyLight.castShadow = allowShadows;
       if (studioSoftbox) {
-        studioSoftbox.visible = !isSoftwareGl && q === 'cinematic';
+        studioSoftbox.visible = !useSafeDirectPath && q === 'cinematic';
       }
       if (bloomPass) {
         bloomPass.enabled = q === 'cinematic';
@@ -507,7 +521,7 @@ export function NoirDesk3D({
       if (filmPass) {
         filmPass.enabled = q !== 'performance';
       }
-      const maxDpr = isSoftwareGl || q === 'performance' ? 1 : q === 'balanced' ? 1.5 : 2;
+      const maxDpr = isSoftwareGl || q === 'performance' ? 1 : q === 'balanced' || isMobileDevice ? 1.5 : 2;
       const w = container.clientWidth || window.innerWidth;
       const h = Math.max(1, container.clientHeight || window.innerHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
@@ -518,7 +532,7 @@ export function NoirDesk3D({
     };
 
     applyQualityProfile(activeQuality);
-    if (!isSoftwareGl) {
+    if (!useSafeDirectPath) {
       renderer.compile(scene, camera);
     }
 
@@ -874,12 +888,25 @@ export function NoirDesk3D({
     return (
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0"
-        style={{
-          background:
-            'radial-gradient(ellipse at 65% 25%, rgba(217,119,6,0.22), transparent 55%), linear-gradient(180deg, #111014 0%, #09090b 100%)',
-        }}
-      />
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#09090b]"
+      >
+        <Image
+          src={heroDeskFallback}
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          referrerPolicy="no-referrer"
+          className="object-cover opacity-55"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse at 65% 25%, rgba(217,119,6,0.22), transparent 55%), linear-gradient(180deg, rgba(17,16,20,0.4) 0%, rgba(9,9,11,0.85) 100%)',
+          }}
+        />
+      </div>
     );
   }
 

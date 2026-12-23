@@ -91,11 +91,11 @@ export function NpcPortrait({
             src={suspect.portraitUrl}
             alt={`Portret akt: ${suspect.name}`}
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover transition-[filter] duration-200"
+            className="portrait-alive h-full w-full object-cover transition-[filter] duration-200"
             style={{ filter: stress.aiFilter }}
           />
         ) : (
-          <svg viewBox="0 0 80 80" className="h-full w-full" aria-hidden="true">
+          <svg viewBox="0 0 80 80" className="portrait-alive h-full w-full" aria-hidden="true">
             <defs>
               <pattern id={`ht-${uidSafe}`} width="4" height="4" patternUnits="userSpaceOnUse">
                 <circle cx="1.2" cy="1.2" r="0.65" fill={stress.rimHex} fillOpacity={stress.halftoneOpacity} />
