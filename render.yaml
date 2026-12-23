@@ -1,19 +1,25 @@
 services:
   - type: web
     name: lobo-game
-    runtime: docker
+    runtime: node
     region: frankfurt
     plan: free
     branch: main
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
+    buildCommand: >-
+      curl -fsSL https://bun.sh/install | bash &&
+      export PATH="$HOME/.bun/bin:$PATH" &&
+      bun install --frozen-lockfile &&
+      bun run build &&
+      mkdir -p .next/standalone/.next &&
+      cp -R .next/static .next/standalone/.next/static &&
+      mkdir -p .next/standalone/public &&
+      cp -R public/. .next/standalone/public/
+    startCommand: cd .next/standalone && HOSTNAME=0.0.0.0 node server.js
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
         value: production
-      - key: PORT
-        value: "3000"
       - key: APP_SECRET
         generateValue: true
       - key: AI_PROVIDER
