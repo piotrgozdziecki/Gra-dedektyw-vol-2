@@ -45,7 +45,18 @@ export function SoloVerdictPanel({
   const testedPairs = active.testedPairs ?? [];
   const crackedHits = testedPairs.filter((p) => p.outcome === 'hit');
   const pinnedCards = caseData.evidence.filter((e) => pinnedIds.includes(e.id));
-  const selectedSuspect = caseData.suspects.find((s) => s.id === culpritId) ?? caseData.suspects[0];
+  const selectedSuspect = culpritId ? caseData.suspects.find((s) => s.id === culpritId) : undefined;
+  const forensicsHits = (active.forensicsSamples ?? []).filter((s) => s.resolved && s.isCorrect).length;
+  const threadsCount = (active.evidenceLinks ?? []).length;
+  const roomSpotsCount = (active.inspectedRoomSpots ?? []).length;
+  const totalCorroboration =
+    crackedHits.length +
+    Math.max(0, 3 - active.lupyLeft) +
+    forensicsHits +
+    threadsCount +
+    roomSpotsCount +
+    (active.confrontBonus > 0 ? 1 : 0);
+
   const progress = computeInvestigationProgress({
     totalEvidence: caseData.evidence.length,
     revealedCount: active.revealedEvidenceIds.length,
@@ -72,11 +83,14 @@ export function SoloVerdictPanel({
       )
     : undefined;
   const consistencyWarning =
-    selectedMark === 'cleared'
-      ? `Uwaga: oznaczyłeś ${selectedSuspect?.name ?? 'tę osobę'} jako „Oczyszczony”.`
-      : selectedHits === 0 && otherHitSuspect
-        ? `Uwaga: masz już złamane alibi u ${otherHitSuspect.name}, a wybrany cel ma 0 trafień.`
-        : null;
+    totalCorroboration === 0
+      ? 'Brak potwierdzonych tropów: zbadaj dowód, laboratorium lub konfrontację, aby uniknąć oceny za ślepy traf.'
+      : selectedMark === 'cleared'
+        ? `Uwaga: oznaczyłeś ${selectedSuspect?.name ?? 'tę osobę'} jako „Oczyszczony”.`
+        : selectedSuspect && selectedHits === 0 && otherHitSuspect
+          ? `Uwaga: masz już złamane alibi u ${otherHitSuspect.name}, a wybrany cel ma 0 trafień.`
+          : null;
+  const verdictReady = Boolean(culpritId && motive && method);
 
   return (
     <div className="space-y-4 rounded-xl border border-[var(--accent)]/60 bg-[var(--surface)] p-4">
@@ -190,6 +204,7 @@ export function SoloVerdictPanel({
           onChange={(e) => onCulpritChange(e.target.value)}
           className="min-h-[46px] rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-xs text-zinc-100"
         >
+          <option value="">— Wybierz sprawcę z akt —</option>
           {caseData.suspects.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -202,6 +217,7 @@ export function SoloVerdictPanel({
           onChange={(e) => onMotiveChange(e.target.value)}
           className="min-h-[46px] rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-xs text-zinc-100"
         >
+          <option value="">— Wybierz motyw z akt —</option>
           {caseData.motiveOptions.map((o) => (
             <option key={o} value={o}>
               {o}
@@ -214,6 +230,7 @@ export function SoloVerdictPanel({
           onChange={(e) => onMethodChange(e.target.value)}
           className="min-h-[46px] rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-xs text-zinc-100"
         >
+          <option value="">— Wybierz metodę z akt —</option>
           {caseData.methodOptions.map((o) => (
             <option key={o} value={o}>
               {o}
@@ -229,7 +246,7 @@ export function SoloVerdictPanel({
           Hipoteza aktu oskarżenia
         </div>
         <p className="text-sm leading-relaxed text-zinc-200">
-          <strong className="text-[var(--accent)]">{selectedSuspect?.name ?? 'Podejrzany'}</strong>{' '}
+          <strong className="text-[var(--accent)]">{selectedSuspect?.name ?? 'Wybierz podejrzanego'}</strong>{' '}
           działał(a) z powodu:{' '}
           <strong className="text-zinc-100">{motive || '—'}</strong>, wykorzystując metodę:{' '}
           <strong className="text-zinc-100">{method || '—'}</strong>.
@@ -244,11 +261,11 @@ export function SoloVerdictPanel({
 
       <button
         type="button"
-        disabled={busy}
+        disabled={busy || !verdictReady}
         onClick={onSubmit}
-        className="min-h-[52px] w-full rounded-lg bg-red-700 font-display text-lg font-bold uppercase tracking-widest text-zinc-100 transition hover:bg-red-600 disabled:opacity-50"
+        className="min-h-[52px] w-full rounded-lg bg-red-700 font-display text-lg font-bold uppercase tracking-widest text-zinc-100 transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {busy ? 'Pieczętowanie akt…' : 'Zamknij sprawę'}
+        {busy ? 'Pieczętowanie akt…' : verdictReady ? 'Zamknij sprawę' : 'Wskaż sprawcę, motyw i metodę'}
       </button>
     </div>
   );

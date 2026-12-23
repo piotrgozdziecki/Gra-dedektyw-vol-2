@@ -192,28 +192,72 @@ export function scoreSoloGame(
   const culpritHit = verdict.culpritId === solution.culpritId;
   const motiveHit = verdict.motive.trim().toLowerCase() === solution.motive.trim().toLowerCase();
   const methodHit = verdict.method.trim().toLowerCase() === solution.method.trim().toLowerCase();
-  const culpritPts = culpritHit ? 140 : 0;
-  const motivePts = motiveHit ? 80 : 0;
-  const methodPts = methodHit ? 80 : 0;
-  const lupySaved = Math.max(0, 3 - verdict.cluesUsed);
-  const efficiencyBonus = culpritHit ? lupySaved * 20 : 0;
-  const speedBonus = culpritHit ? Math.max(0, 30 - Math.floor(verdict.elapsedSeconds / 15)) : 0;
-  const confrontPts = Math.max(0, verdict.confrontBonus);
+  const confrontHits = Math.max(0, verdict.confrontHits ?? 0);
+  const forensicsHits = Math.max(0, verdict.forensicsHits ?? 0);
+  const threadsHits = Math.max(0, verdict.threadsHits ?? 0);
+  const roomSpotsFound = Math.max(0, verdict.roomSpotsFound ?? 0);
+  const profilingHits = Math.max(0, verdict.profilingHits ?? 0);
+  const evidenceActions =
+    verdict.cluesUsed +
+    confrontHits +
+    forensicsHits +
+    threadsHits +
+    roomSpotsFound +
+    profilingHits +
+    (verdict.confrontBonus > 0 ? 1 : 0);
+  const hasSolidDeduction =
+    motiveHit ||
+    methodHit ||
+    confrontHits > 0 ||
+    threadsHits > 0 ||
+    forensicsHits > 0 ||
+    profilingHits > 0 ||
+    verdict.confrontBonus > 0;
+  const blindGuess = culpritHit && (!hasSolidDeduction || evidenceActions === 0);
 
-  breakdown.push({ label: culpritHit ? 'Trafny sprawca' : 'Błędny sprawca', points: culpritPts });
-  breakdown.push({ label: motiveHit ? 'Trafny motyw' : 'Błędny motyw', points: motivePts });
-  breakdown.push({ label: methodHit ? 'Trafna metoda' : 'Błędna metoda', points: methodPts });
-  if (confrontPts > 0) breakdown.push({ label: 'Rozbite kłamstwa (Konfrontacja)', points: confrontPts });
+  const culpritPts = culpritHit && !blindGuess ? 140 : 0;
+  const motivePts = motiveHit && !blindGuess ? 80 : 0;
+  const methodPts = methodHit && !blindGuess ? 80 : 0;
+  const lupySaved = Math.max(0, 3 - verdict.cluesUsed);
+  const efficiencyBonus = culpritHit && !blindGuess ? lupySaved * 20 : 0;
+  const speedBonus =
+    culpritHit && !blindGuess ? Math.max(0, 30 - Math.floor(verdict.elapsedSeconds / 15)) : 0;
+  const confrontPts = Math.max(0, verdict.confrontBonus);
+  const threadsPts = threadsHits > 0 ? Math.min(90, threadsHits * 25 + (culpritHit ? 10 : 0)) : 0;
+  const profilingPts = profilingHits > 0 ? Math.min(70, profilingHits * 35) : 0;
+
+  if (blindGuess) {
+    breakdown.push({
+      label: 'Przypadkowy strzał — brak potwierdzonych tropów w aktach',
+      points: 40,
+    });
+  } else {
+    breakdown.push({ label: culpritHit ? 'Trafny sprawca' : 'Błędny sprawca', points: culpritPts });
+    breakdown.push({ label: motiveHit ? 'Trafny motyw' : 'Błędny motyw', points: motivePts });
+    breakdown.push({ label: methodHit ? 'Trafna metoda' : 'Błędna metoda', points: methodPts });
+  }
+  if (confrontPts > 0) {
+    breakdown.push({ label: 'Konfrontacje, lab i tropy 3D', points: confrontPts });
+  }
+  if (threadsPts > 0) {
+    breakdown.push({ label: `Czerwone nici powiązań (${threadsHits} trafne)`, points: threadsPts });
+  }
+  if (profilingPts > 0) {
+    breakdown.push({ label: `Profilowanie psychologiczne (${profilingHits} przełomów)`, points: profilingPts });
+  }
   if (efficiencyBonus > 0) breakdown.push({ label: `Oszczędzone lupy (${lupySaved})`, points: efficiencyBonus });
   if (speedBonus > 0) breakdown.push({ label: 'Tempo dochodzenia', points: speedBonus });
 
-  const score = culpritPts + motivePts + methodPts + confrontPts + efficiencyBonus + speedBonus;
-  const maxScore = 300;
+  const score = blindGuess
+    ? 40
+    : culpritPts + motivePts + methodPts + confrontPts + threadsPts + profilingPts + efficiencyBonus + speedBonus;
+  const maxScore = 350;
+  const won = culpritHit && !blindGuess;
   return {
-    won: culpritHit,
+    won,
     score,
     maxScore,
-    rankTitle: rankTitleFromScore(score, Math.max(maxScore, score)),
+    rankTitle: blindGuess ? 'Ślepy Traf' : rankTitleFromScore(score, Math.max(maxScore, score)),
     breakdown,
     interrogationFeedback: [],
   };

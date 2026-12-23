@@ -23,6 +23,7 @@ interface SoloActionViewProps {
     actionScore?: number;
     nerves?: number;
     suspicion?: number;
+    actionNotes?: string[];
   }) => void;
   onExit: () => void;
 }
@@ -35,6 +36,7 @@ interface PendingOutcome {
   nextSuspicion: number;
   nextScore: number;
   momentumLabel: string;
+  coverBlown: boolean;
   isFinal: boolean;
 }
 
@@ -74,11 +76,15 @@ export function SoloActionView({
   const pickChoice = (ch: ActionChoice) => {
     if (busy || interactionLocked || pendingOutcome) return;
     audioEngine.playSfx('click', settings.sfxEnabled);
+    // High existing suspicion amplifies reckless moves; cool nerves cushion stealth/calculated moves.
+    const suspicionAmplifier = active.suspicion >= 65 && ch.suspicionDelta > 0 ? 6 : 0;
+    const coldBloodReduction = active.nerves <= 35 && ch.nervesDelta > 0 ? -4 : 0;
     const nextTension = Math.max(0, Math.min(100, tension + (ch.tensionDelta ?? 8)));
-    const nextNerves = Math.max(0, Math.min(100, active.nerves + ch.nervesDelta));
-    const nextSuspicion = Math.max(0, Math.min(100, active.suspicion + ch.suspicionDelta));
+    const nextNerves = Math.max(0, Math.min(100, active.nerves + ch.nervesDelta + coldBloodReduction));
+    const nextSuspicion = Math.max(0, Math.min(100, active.suspicion + ch.suspicionDelta + suspicionAmplifier));
     const momentum = computeActionMomentumBonus(ch, nextNerves, nextSuspicion);
     const nextScore = Math.max(0, active.actionScore + ch.scoreDelta + momentum.bonusPoints);
+    const coverBlown = nextSuspicion >= 95;
     setPendingOutcome({
       sceneTitle: scene.title,
       choice: ch,
@@ -87,7 +93,8 @@ export function SoloActionView({
       nextSuspicion,
       nextScore,
       momentumLabel: momentum.label,
-      isFinal: active.sceneIndex + 1 >= scenes.length,
+      coverBlown,
+      isFinal: active.sceneIndex + 1 >= scenes.length || coverBlown,
     });
   };
 
@@ -96,12 +103,14 @@ export function SoloActionView({
     const { sceneTitle, choice, nextTension, nextNerves, nextSuspicion, nextScore, isFinal } =
       pendingOutcome;
     setPendingOutcome(null);
+    const nextLog = [`${sceneTitle} [${choice.id}]: ${choice.consequence}`, ...active.actionLog].slice(0, 16);
 
     if (isFinal) {
       onSubmitFinale({
         actionScore: nextScore,
         nerves: nextNerves,
         suspicion: nextSuspicion,
+        actionNotes: nextLog,
       });
       return;
     }
@@ -127,7 +136,7 @@ export function SoloActionView({
       nerves: nextNerves,
       suspicion: nextSuspicion,
       actionScore: nextScore,
-      actionLog: [`${sceneTitle} [${choice.id}]: ${choice.consequence}`, ...active.actionLog],
+      actionLog: nextLog,
     });
   };
 
@@ -245,13 +254,26 @@ export function SoloActionView({
               Premia taktyczna: {pendingOutcome.momentumLabel}
             </p>
           )}
+          {pendingOutcome.coverBlown && (
+            <p className="rounded-lg border border-red-800/70 bg-red-950/40 px-3 py-2 font-mono-dossier text-[11px] font-bold text-red-300">
+              Przykrywka spalona (podejrzenie ≥95%) — operacja zostaje przerwana.
+            </p>
+          )}
           <button
             type="button"
             disabled={busy}
             onClick={confirmOutcome}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] font-display text-base font-bold uppercase tracking-wider text-[var(--accent-ink)] transition hover:brightness-110 disabled:opacity-50"
+            className={`inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg font-display text-base font-bold uppercase tracking-wider transition hover:brightness-110 disabled:opacity-50 ${
+              pendingOutcome.coverBlown
+                ? 'bg-red-700 text-zinc-100'
+                : 'bg-[var(--accent)] text-[var(--accent-ink)]'
+            }`}
           >
-            {pendingOutcome.isFinal ? 'Zobacz raport finałowy' : `Następna scena (${active.sceneIndex + 2}/${scenes.length})`}
+            {pendingOutcome.coverBlown
+              ? 'Przykrywka spalona — zobacz raport'
+              : pendingOutcome.isFinal
+                ? 'Zobacz raport finałowy'
+                : `Następna scena (${active.sceneIndex + 2}/${scenes.length})`}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
         </motion.div>
@@ -301,11 +323,16 @@ export function SoloActionView({
       )}
 
       {active.actionLog[0] && !pendingOutcome && (
-        <div className="rounded-lg border border-zinc-800 bg-zinc-950/85 px-3.5 py-2.5">
-          <div className="font-mono-dossier text-[9px] uppercase tracking-wider text-zinc-500">
-            Ostatni skutek
+        <div className="space-y-1.5 rounded-lg border border-zinc-800 bg-zinc-950/85 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono-dossier text-[9px] uppercase tracking-wider text-zinc-500">
+            <span>Kontekst z poprzedniego ruchu</span>
+            {active.suspicion >= 65 ? (
+              <span className="text-red-400">Alarm ochrony (+6% podejrzeń przy agresji)</span>
+            ) : active.nerves <= 35 ? (
+              <span className="text-emerald-400">Zimna krew (-4% stresu przy trudnym ruchu)</span>
+            ) : null}
           </div>
-          <p className="mt-0.5 text-xs leading-relaxed text-zinc-300">{active.actionLog[0]}</p>
+          <p className="text-xs leading-relaxed text-zinc-300">{active.actionLog[0]}</p>
         </div>
       )}
 

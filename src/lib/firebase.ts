@@ -166,6 +166,7 @@ export async function createRoomInFirestore(
         suspects: [], evidence: [], duelQuestions: [], twists: [], activeTwist: null,
         hotSeatTargetUid: null, hotSeatQuestion: '', tieBreakerCandidates: [],
         voteRound: 1, tension: settings.intensity * 8, finale: null, fallbackUsed: false,
+        auctionSpent: {},
         createdAt: now, updatedAt: now,
       };
       transaction.set(roomRef, roomData);
@@ -312,6 +313,12 @@ export async function flushPendingActions(code: string): Promise<ActionDoc[]> {
     if (result) claimed.push(result);
   }
   return claimed;
+}
+
+export async function markActionProcessed(code: string, actionId: string): Promise<void> {
+  const clients = getFirebaseClients();
+  if (!clients || !actionId) return;
+  await updateDoc(doc(clients.db, 'rooms', code, 'actions', actionId), { processed: true });
 }
 
 export async function postPublicEventDoc(
@@ -464,6 +471,13 @@ export async function rematchRoom(code: string): Promise<void> {
     voteRound: 1,
     finale: null,
     fallbackUsed: false,
+    auction: null,
+    auctionSpent: {},
+    activeChallenge: null,
+    courtActive: false,
+    courtSpeakerNick: '',
+    courtReactions: {},
+    activeEvent: null,
   });
 }
 

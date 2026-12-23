@@ -76,6 +76,7 @@ export function useSoloActions({
     suspicion?: number;
     interrogationChoices?: number[];
     hardcoreFailed?: boolean;
+    actionNotes?: string[];
   }) => {
     if (busy) return;
     setErrorMsg('');
@@ -91,6 +92,7 @@ export function useSoloActions({
         suspicion: override?.suspicion,
         interrogationChoices: override?.interrogationChoices,
         hardcoreFailed: override?.hardcoreFailed,
+        actionNotes: override?.actionNotes,
       });
       const matchedSuspect =
         caseData.suspects.find((s) => s.id === finale.culpritId) ??

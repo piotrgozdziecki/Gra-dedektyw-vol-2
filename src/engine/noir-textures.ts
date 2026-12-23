@@ -236,3 +236,123 @@ export function createContactShadowTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+// Vintage brass alarm clock dial with Roman/numeric indices and brass chapter ring
+export function createClockDialTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const cx = 128;
+    const cy = 128;
+    const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 122);
+    grad.addColorStop(0, '#211c17');
+    grad.addColorStop(0.82, '#14110e');
+    grad.addColorStop(1, '#090807');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = 'rgba(218, 174, 92, 0.58)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 114, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(218, 174, 92, 0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 86, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let i = 0; i < 60; i += 1) {
+      const angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+      const isHour = i % 5 === 0;
+      const rInner = isHour ? 94 : 102;
+      const rOuter = 110;
+      ctx.strokeStyle = isHour ? '#e8d8b5' : 'rgba(218, 174, 92, 0.45)';
+      ctx.lineWidth = isHour ? 3 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * rInner, cy + Math.sin(angle) * rInner);
+      ctx.lineTo(cx + Math.cos(angle) * rOuter, cy + Math.sin(angle) * rOuter);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#f3e7cb';
+    ctx.font = 'bold 20px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('12', cx, 44);
+    ctx.fillText('3', 212, cy + 1);
+    ctx.fillText('6', cx, 212);
+    ctx.fillText('9', 44, cy + 1);
+
+    ctx.fillStyle = '#dcb357';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+// Backlit amber-ivory analog reel-to-reel VU meter dial
+export function createVuMeterTexture(maxAniso: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, '#f0d8a8');
+    grad.addColorStop(1, '#c89e56');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 128);
+
+    ctx.strokeStyle = '#1c140c';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 248, 120);
+
+    // Meter arc
+    const cx = 128;
+    const cy = 116;
+    const r = 84;
+    ctx.strokeStyle = '#291c11';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI * 1.18, Math.PI * 1.66);
+    ctx.stroke();
+
+    // Red peak zone
+    ctx.strokeStyle = '#b91c1c';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI * 1.66, Math.PI * 1.82);
+    ctx.stroke();
+
+    const labels = ['-20', '-10', '-5', '0', '+3'];
+    labels.forEach((lbl, idx) => {
+      const t = idx / (labels.length - 1);
+      const ang = Math.PI * (1.2 + t * 0.6);
+      const x = cx + Math.cos(ang) * (r - 16);
+      const y = cy + Math.sin(ang) * (r - 16);
+      ctx.fillStyle = idx >= 3 ? '#991b1b' : '#1f160e';
+      ctx.font = 'bold 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, x, y);
+    });
+
+    ctx.fillStyle = '#382717';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('VU dB', cx, 98);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+

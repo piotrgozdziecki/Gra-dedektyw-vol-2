@@ -772,6 +772,7 @@ export function PassPlayView({
           points: a.points,
         })),
         awards: enrichedAwards,
+        consequenceTree: [],
         interrogationFeedback: [],
         intensity: session.settings.intensity,
         fallbackUsed: true,

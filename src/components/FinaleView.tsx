@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Copy, Download, RotateCcw, Share2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Copy, Download, GitBranch, RotateCcw, Share2, ShieldAlert } from 'lucide-react';
 import { generateFinalePosterPng } from '@/src/lib/poster';
 import { summarizeAceOutcomes } from '@/src/lib/solo-new-mechanics';
 import { StampBadge } from './DossierSvg';
@@ -227,6 +227,93 @@ export function FinaleView({
               )}
             </dl>
           </div>
+
+          {finale.consequenceTree && finale.consequenceTree.length > 0 && (
+            <div className="border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <div className="flex items-center gap-2">
+                  <GitBranch className="h-5 w-5 text-[var(--accent)]" />
+                  <h2 className="font-display text-lg font-bold uppercase tracking-wider text-[var(--ink)] sm:text-xl">
+                    Drzewo Konsekwencji i Epilogów
+                  </h2>
+                </div>
+                <span className="font-mono-dossier text-[11px] text-[var(--accent)]">
+                  Wpływ decyzji i profilowania
+                </span>
+              </div>
+              <p className="text-xs text-[var(--ink-muted)]">
+                Każde działanie w dochodzeniu ukształtowało bieg wydarzeń po zamknięciu akt sprawy:
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {finale.consequenceTree.map((branch) => {
+                  const isPositive = branch.tone === 'positive';
+                  const isCritical = branch.tone === 'critical';
+                  const isDark = branch.tone === 'dark';
+                  const Icon = isPositive
+                    ? CheckCircle2
+                    : isDark
+                      ? ShieldAlert
+                      : isCritical
+                        ? AlertCircle
+                        : GitBranch;
+                  return (
+                    <div
+                      key={branch.id}
+                      className={`relative flex flex-col justify-between rounded-lg border p-3.5 transition ${
+                        isPositive
+                          ? 'border-emerald-500/40 bg-emerald-950/20'
+                          : isDark
+                            ? 'border-red-500/50 bg-red-950/25'
+                            : isCritical
+                              ? 'border-amber-500/40 bg-amber-950/20'
+                              : 'border-zinc-800 bg-[#0e0e12]'
+                      }`}
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span
+                            className={`font-mono-dossier text-[10px] font-bold uppercase tracking-wider ${
+                              isPositive
+                                ? 'text-emerald-400'
+                                : isDark
+                                  ? 'text-red-400'
+                                  : isCritical
+                                    ? 'text-amber-400'
+                                    : 'text-zinc-400'
+                            }`}
+                          >
+                            {branch.categoryLabel}
+                          </span>
+                          <Icon
+                            className={`h-4 w-4 ${
+                              isPositive
+                                ? 'text-emerald-400'
+                                : isDark
+                                  ? 'text-red-400'
+                                  : isCritical
+                                    ? 'text-amber-400'
+                                    : 'text-zinc-400'
+                            }`}
+                          />
+                        </div>
+                        <h3 className="font-display text-sm font-bold text-[var(--ink)]">
+                          {branch.title}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+                          {branch.summary}
+                        </p>
+                      </div>
+                      <div className="mt-3 border-t border-white/5 pt-2">
+                        <span className="font-mono-dossier text-[10px] text-[var(--ink-muted)]">
+                          Przyczyna: <span className="text-[var(--ink)]">{branch.driver}</span>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {finale.interrogationFeedback.length > 0 && (
             <div className="border border-[var(--border)] bg-[var(--surface)] p-5 space-y-2.5">

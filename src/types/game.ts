@@ -250,6 +250,56 @@ export const NpcSuspectSchema = z.object({
 });
 export type NpcSuspect = z.infer<typeof NpcSuspectSchema>;
 
+export const PsychArchetypeSchema = z.enum([
+  'machiavellian',
+  'paranoid',
+  'narcissist',
+  'conformist',
+  'impulsive',
+]);
+export type PsychArchetype = z.infer<typeof PsychArchetypeSchema>;
+
+export const PsychVulnerabilitySchema = z.enum([
+  'prestige',
+  'financial',
+  'family',
+  'procedure',
+  'physical_trace',
+]);
+export type PsychVulnerability = z.infer<typeof PsychVulnerabilitySchema>;
+
+export const PsychTelltaleSchema = z.enum([
+  'formal_voice',
+  'gaze_aversion',
+  'fidgeting',
+  'defensive_aggression',
+  'measured_silence',
+]);
+export type PsychTelltale = z.infer<typeof PsychTelltaleSchema>;
+
+export interface SuspectPsychProfile {
+  suspectId: string;
+  archetype: PsychArchetype;
+  vulnerability: PsychVulnerability;
+  telltale: PsychTelltale;
+  defenseMechanism: string;
+  recommendedApproach: InterrogationApproach;
+  tacticalTip: string;
+}
+
+export interface SuspectPsychEvaluation {
+  suspectId: string;
+  guessedArchetype?: string;
+  guessedVulnerability?: string;
+  guessedTelltale?: string;
+  breakthrough: boolean;
+  matchCount: number;
+  feedback: string;
+  recommendedApproach?: InterrogationApproach;
+  unlockedInsight?: string;
+  updatedAt: number;
+}
+
 export const ActionChoiceSchema = z.object({
   id: z.enum(['A', 'B', 'C']),
   label: z.string().min(2).max(120),
@@ -523,6 +573,12 @@ export const VerdictInputSchema = z.object({
   suspicion: z.number().int().min(0).max(100).default(0),
   actionScore: z.number().int().min(0).max(1000).default(0),
   confrontBonus: z.number().int().min(0).max(500).default(0),
+  confrontHits: z.number().int().min(0).max(20).optional(),
+  revealedCluesCount: z.number().int().min(0).max(20).optional(),
+  forensicsHits: z.number().int().min(0).max(10).optional(),
+  threadsHits: z.number().int().min(0).max(10).optional(),
+  roomSpotsFound: z.number().int().min(0).max(6).optional(),
+  profilingHits: z.number().int().min(0).max(10).optional(),
   hardcoreFailed: z.boolean().default(false),
   interrogationChoices: z.array(z.number().int().min(-1).max(3)).max(5).default([]),
   interrogationHits: z.number().int().min(0).max(10).default(0),
@@ -541,6 +597,17 @@ export const VoteTallyItemSchema = z.object({
 });
 export type VoteTallyItem = z.infer<typeof VoteTallyItemSchema>;
 
+export const ConsequenceBranchSchema = z.object({
+  id: z.string(),
+  category: z.enum(['culprit', 'innocents', 'investigator', 'fallout']),
+  categoryLabel: z.string(),
+  title: z.string(),
+  summary: z.string(),
+  tone: z.enum(['positive', 'neutral', 'critical', 'dark']),
+  driver: z.string(),
+});
+export type ConsequenceBranch = z.infer<typeof ConsequenceBranchSchema>;
+
 export const FinaleRequestSchema = z.object({
   gameId: z.string().min(1).max(80),
   roomCode: z.string().regex(/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/).optional(),
@@ -553,6 +620,18 @@ export const FinaleRequestSchema = z.object({
   votes: z.record(z.string(), z.string()).default({}),
   suspectIds: z.array(z.string().min(1).max(80)).max(12).default([]),
   actionNotes: z.array(z.string().max(200)).max(16).default([]),
+  suspectProfiles: z.record(z.string(), z.any()).optional(),
+  evidenceLinks: z
+    .array(
+      z.object({
+        id: z.string().max(120),
+        evidenceId: z.string().max(60),
+        suspectId: z.string().max(60),
+        label: z.enum(['Kłamie o godzinie', 'Miał klucz / dostęp', 'Motyw osobisty', 'Fałszywy trop']),
+      })
+    )
+    .max(8)
+    .default([]),
 });
 export type FinaleRequest = z.infer<typeof FinaleRequestSchema>;
 
@@ -578,6 +657,7 @@ export const FinaleResponseSchema = z.object({
   penaltySuggestion: z.string(),
   chronicleText: z.string().default(''),
   breakdown: z.array(z.object({ label: z.string(), points: z.number().int() })),
+  consequenceTree: z.array(ConsequenceBranchSchema).optional().default([]),
   awards: z.array(VoteTallyItemSchema).default([]),
   interrogationFeedback: z.array(z.object({ round: z.number(), correct: z.boolean(), reason: z.string() })).default([]),
   aceOutcomes: z.array(z.object({
@@ -630,6 +710,7 @@ export interface RoomDoc {
   finale: FinaleResponse | null;
   fallbackUsed: boolean;
   auction?: PassPlayAuctionState | null;
+  auctionSpent?: Record<string, number>;
   activeChallenge?: PassPlayLiveChallenge | null;
   courtActive?: boolean;
   courtSpeakerNick?: string;
@@ -777,6 +858,8 @@ export interface SoloActiveState {
   forensicsSamples?: ForensicSample[];
   currentObjective?: RoundObjective;
   inspectedRoomSpots?: Array<'phone' | 'clock' | 'board' | 'magnifier' | 'tumbler' | 'lamp'>;
+  suspectProfiles?: Record<string, SuspectPsychEvaluation>;
+  profilingBreakthroughs?: string[];
   finale: FinaleResponse | null;
 }
 

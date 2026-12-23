@@ -31,6 +31,8 @@ export interface DeskMaterialPalette {
   crimsonMat: THREE.MeshStandardMaterial;
   lensMat: THREE.MeshPhysicalMaterial;
   porcelainMat: THREE.MeshPhysicalMaterial;
+  clockDialMat: THREE.MeshStandardMaterial;
+  vuMeterMat: THREE.MeshStandardMaterial;
 }
 
 export function buildNoirDeskProps(
@@ -198,7 +200,24 @@ export function buildNoirDeskProps(
   const f3 = new THREE.Mesh(track(new THREE.BoxGeometry(1.22, 0.024, 1.6)), mats.paperMat);
   f3.position.set(-0.36, 0.052, 0.16);
   f3.rotation.y = 0.34;
-  folderStack.add(f1, f2, f3);
+
+  // Brass fountain pen & faceted inkwell beside the active dossier
+  const inkwellBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.135, 0.12, 8)), mats.darkMetalMat);
+  inkwellBase.position.set(-0.98, 0.06, -0.32);
+  inkwellBase.castShadow = shadowFlag;
+  const inkwellCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.065, 0.075, 0.05, 16)), mats.brassMat);
+  inkwellCap.position.set(-0.98, 0.145, -0.32);
+  const penBarrel = new THREE.Mesh(track(new THREE.CylinderGeometry(0.022, 0.026, 0.72, 12)), mats.darkMetalMat);
+  penBarrel.rotation.set(Math.PI / 2, 0, -0.52);
+  penBarrel.position.set(0.32, 0.105, 0.42);
+  const penBand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.025, 0.025, 0.045, 12)), mats.brassMat);
+  penBand.rotation.set(Math.PI / 2, 0, -0.52);
+  penBand.position.set(0.24, 0.105, 0.28);
+  const penNib = new THREE.Mesh(track(new THREE.ConeGeometry(0.02, 0.095, 10)), mats.brassMat);
+  penNib.rotation.set(-Math.PI / 2, 0, 0.52);
+  penNib.position.set(0.12, 0.105, 0.08);
+
+  folderStack.add(f1, f2, f3, inkwellBase, inkwellCap, penBarrel, penBand, penNib);
   scene.add(folderStack);
 
   const envGroup = new THREE.Group();
@@ -236,7 +255,7 @@ export function buildNoirDeskProps(
   const reelLeft = makeReel(-0.18);
   const reelRight = makeReel(0.18);
 
-  const vuWell = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.018, 0.11)), mats.paperMat);
+  const vuWell = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.018, 0.11)), mats.vuMeterMat);
   vuWell.position.set(0, 0.122, 0.155);
   const vuNeedle = new THREE.Mesh(track(new THREE.BoxGeometry(0.012, 0.012, 0.08)), mats.crimsonMat);
   vuNeedle.position.set(0, 0.132, 0.16);
@@ -363,7 +382,7 @@ export function buildNoirDeskProps(
   clockCase.castShadow = shadowFlag;
   const clockFace = new THREE.Mesh(
     track(new THREE.CylinderGeometry(0.205, 0.205, 0.016, 24)),
-    track(new THREE.MeshStandardMaterial({ color: 0x151311, roughness: 0.72, metalness: 0.1 }))
+    mats.clockDialMat
   );
   clockFace.rotation.x = Math.PI / 2;
   clockFace.position.set(0, 0.26, 0.068);

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
-import { ArrowRight, Clock, FileText, FlaskConical, FolderSearch, Gavel, Network, PhoneCall, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, Brain, Clock, FileText, FlaskConical, FolderSearch, Gavel, Network, PhoneCall, Sparkles, Users } from 'lucide-react';
 import { audioEngine } from '@/src/lib/audio';
 import { subscribeNoirPropClick, triggerNoirPulse } from '@/src/engine/noir-engine-bus';
 import {
@@ -39,6 +39,7 @@ import { SoloRedThreadsPanel } from './SoloRedThreadsPanel';
 import { InvestigatorCardFan } from './InvestigatorCardFan';
 import { SoloTimelineGame } from './SoloTimelineGame';
 import { SoloForensicsPanel } from './SoloForensicsPanel';
+import { SoloProfilingPanel } from './SoloProfilingPanel';
 import { SoloActionView } from './SoloSubModes';
 import { SoloInterrogateView } from './SoloInterrogateView';
 import { StingerOverlay } from './StingerOverlay';
@@ -80,7 +81,7 @@ export function SoloGameView({
 }: SoloGameViewProps) {
   const { caseData, settings } = active;
   const [tab, setTab] = useState<SoloTabId>('akta');
-  const [analysisTab, setAnalysisTab] = useState<'lab' | 'threads' | 'timeline' | 'notes'>('lab');
+  const [analysisTab, setAnalysisTab] = useState<'lab' | 'threads' | 'timeline' | 'profiling' | 'notes'>('lab');
   const [leadMarks, setLeadMarks] = useState<Record<string, LeadReliability>>({});
   const [aceFeedback, setAceFeedback] = useState('');
   const [aceTone, setAceTone] = useState<'hit' | 'backfire' | 'safe' | null>(null);
@@ -115,9 +116,9 @@ export function SoloGameView({
 
   const [eventModalOpen, setEventModalOpen] = useState(false);
   const [dismissedTwistCount, setDismissedTwistCount] = useState(active.twistHistory.length);
-  const [culpritId, setCulpritId] = useState(caseData.suspects[0]?.id ?? '');
-  const [motive, setMotive] = useState(caseData.motiveOptions[0] ?? '');
-  const [method, setMethod] = useState(caseData.methodOptions[0] ?? '');
+  const [culpritId, setCulpritId] = useState('');
+  const [motive, setMotive] = useState('');
+  const [method, setMethod] = useState('');
   const [askNpcId, setAskNpcId] = useState(caseData.suspects[0]?.id ?? '');
   const [askText, setAskText] = useState('');
   const [askApproach, setAskApproach] = useState<InterrogationApproach>('calm');
@@ -1277,13 +1278,14 @@ export function SoloGameView({
               <div
                 role="tablist"
                 aria-label="Narzędzia analizy"
-                className="grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-800/90 bg-zinc-950/95 p-1.5 sm:grid-cols-4"
+                className="grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-800/90 bg-zinc-950/95 p-1.5 sm:grid-cols-5"
               >
                 {(
                   [
                     { id: 'lab', label: 'Laboratorium', Icon: FlaskConical },
                     { id: 'threads', label: 'Czerwone nici', Icon: Network },
                     { id: 'timeline', label: 'Oś czasu', Icon: Clock },
+                    { id: 'profiling', label: 'Profilowanie', Icon: Brain },
                     { id: 'notes', label: 'Notatnik', Icon: FileText },
                   ] as const
                 ).map(({ id, label, Icon }) => {
@@ -1291,11 +1293,13 @@ export function SoloGameView({
                   const countBadge =
                     id === 'threads'
                       ? (active.evidenceLinks?.length ?? 0)
-                      : id === 'notes'
-                        ? active.twistHistory.length
-                        : id === 'timeline' && active.timelineResult
-                          ? `${active.timelineResult.hits}/${active.timelineResult.total}`
-                          : null;
+                      : id === 'profiling'
+                        ? (active.profilingBreakthroughs?.length ?? 0)
+                        : id === 'notes'
+                          ? active.twistHistory.length
+                          : id === 'timeline' && active.timelineResult
+                            ? `${active.timelineResult.hits}/${active.timelineResult.total}`
+                            : null;
                   return (
                     <button
                       key={id}
@@ -1306,11 +1310,11 @@ export function SoloGameView({
                       onClick={() => {
                         setAnalysisTab(id);
                         audioEngine.playSfx(
-                          id === 'threads' ? 'threadPull' : 'click',
+                          id === 'threads' ? 'threadPull' : id === 'profiling' ? 'stamp' : 'click',
                           settings.sfxEnabled
                         );
                       }}
-                      className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border px-2.5 font-mono-dossier text-[10px] font-bold uppercase tracking-wider transition ${
+                      className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border px-2 font-mono-dossier text-[10px] font-bold uppercase tracking-wider transition ${
                         isActive
                           ? 'border-[var(--accent)]/80 bg-[var(--surface)] text-[var(--accent)]'
                           : 'border-transparent bg-transparent text-zinc-400 hover:bg-zinc-900/70 hover:text-zinc-200'
@@ -1357,6 +1361,13 @@ export function SoloGameView({
                       actionLog: [`Rekonstrukcja osi czasu: ${result.hits}/${result.total} (+${result.bonusPoints} pkt)`, ...active.actionLog].slice(0, 12),
                     });
                   }}
+                />
+              )}
+              {analysisTab === 'profiling' && (
+                <SoloProfilingPanel
+                  active={active}
+                  sfxEnabled={settings.sfxEnabled}
+                  onUpdate={onUpdate}
                 />
               )}
               {analysisTab === 'notes' && (

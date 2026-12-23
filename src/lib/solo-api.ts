@@ -77,9 +77,14 @@ export async function requestSoloFinale(
     suspicion?: number;
     interrogationChoices?: number[];
     hardcoreFailed?: boolean;
+    actionNotes?: string[];
   }
 ): Promise<FinaleResponse> {
   const elapsedSeconds = Math.max(1, Math.round((Date.now() - active.startedAt) / 1000));
+  const confrontHits = (active.testedPairs ?? []).filter((p) => p.outcome === 'hit').length;
+  const forensicsHits = (active.forensicsSamples ?? []).filter((s) => s.resolved && s.isCorrect).length;
+  const roomSpotsFound = (active.inspectedRoomSpots ?? []).length;
+  const revealedCluesCount = active.revealedEvidenceIds.length;
   return fetchJsonWithRetry<FinaleResponse>('/api/gm/finale', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -92,7 +97,7 @@ export async function requestSoloFinale(
         culpritId: verdict.culpritId,
         motive: verdict.motive,
         method: verdict.method,
-        cluesUsed: 3 - active.lupyLeft,
+        cluesUsed: Math.max(0, 3 - active.lupyLeft),
         elapsedSeconds,
         nerves: verdict.nerves ?? active.nerves,
         suspicion: verdict.suspicion ?? active.suspicion,
@@ -101,12 +106,19 @@ export async function requestSoloFinale(
         interrogationHits: active.interrogationHits,
         maxStreak: active.maxStreak,
         confrontBonus: active.confrontBonus,
+        confrontHits,
+        revealedCluesCount,
+        forensicsHits,
+        roomSpotsFound,
+        profilingHits: (active.profilingBreakthroughs ?? []).length,
         hardcoreFailed: Boolean(verdict.hardcoreFailed),
       },
       reports: active.notes ? [active.notes.slice(0, 200)] : [],
       players: [],
       votes: {},
-      actionNotes: active.actionLog,
+      actionNotes: (verdict.actionNotes ?? active.actionLog).slice(0, 16),
+      suspectProfiles: active.suspectProfiles ?? {},
+      evidenceLinks: (active.evidenceLinks ?? []).slice(0, 8),
     }),
   });
 }

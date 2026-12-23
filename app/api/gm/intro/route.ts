@@ -109,10 +109,12 @@ export async function POST(req: NextRequest) {
         const result = validateMystery({
           caseTitle: data.caseTitle,
           narration: data.narration,
+          hook: data.hook,
           plan: data._plan,
           suspects: data.suspects,
           evidence: data.publicEvidence,
           interrogationRounds: data.interrogation,
+          actionScenes: data.scenes,
         });
         const duelMode = effectiveSettings.mode === 'duo_duel' || effectiveSettings.mode === 'duo_blackmail';
         if (duelMode && (!data.voteQuestions || data.voteQuestions.length < 3)) {

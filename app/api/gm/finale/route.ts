@@ -15,6 +15,8 @@ import {
   tallyCooperativeVotes,
   tallyMultiVotes,
 } from '@/src/lib/scoring';
+import { scoreEvidenceLinks } from '@/src/lib/solo-new-mechanics';
+import { generateConsequenceTree } from '@/src/lib/consequences';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -60,26 +62,23 @@ export async function POST(req: NextRequest) {
     let interrogationFeedback: Array<{ round: number; correct: boolean; reason: string }> = [];
     let awards = [] as FinaleResponse['awards'];
 
+    const threadsResult =
+      input.evidenceLinks.length > 0
+        ? scoreEvidenceLinks(input.evidenceLinks, solution.plan)
+        : null;
+
     if (isSolo) {
-      const res = scoreSoloGame(input.settings.mode, solution, input.verdict);
+      const effectiveVerdict = {
+        ...input.verdict,
+        threadsHits: Math.max(input.verdict.threadsHits ?? 0, threadsResult?.exactHits ?? 0),
+      };
+      const res = scoreSoloGame(input.settings.mode, solution, effectiveVerdict);
       won = res.won;
       score = res.score;
       maxScore = res.maxScore;
       rankTitle = res.rankTitle;
       breakdown = res.breakdown;
       interrogationFeedback = res.interrogationFeedback;
-      if (!isSolo) {
-        awards = input.players
-          .filter((p) => !p.isSpectator)
-          .map((p) => ({
-            uid: p.uid,
-            nick: p.nick,
-            votes: 0,
-            correct: won,
-            points: won ? score : Math.max(30, Math.round(score / 2)),
-            titleAward: won ? 'Sokole Oko' : 'Świadek Przypadkowy',
-          }));
-      }
     } else if (input.settings.mode === 'duo_coop' || input.settings.mode === 'party_coop') {
       const sealedSuspectIds = new Set([
         solution.culpritId,
@@ -151,7 +150,10 @@ export async function POST(req: NextRequest) {
           `Oś czasu: ${solution.plan.timeline.join(' | ')}.`,
           reports ? `Donosy i działania uczestników: ${reports}.` : '',
           input.actionNotes.length > 0
-            ? `Jawne wydarzenia przy stole: ${input.actionNotes.slice(-10).map((note) => wrapPlayerData(note, 140)).join('; ')}.`
+            ? `Jawne wydarzenia i kroki śledztwa: ${input.actionNotes.slice(-10).map((note) => wrapPlayerData(note, 140)).join('; ')}.`
+            : '',
+          isSolo
+            ? `Podsumowanie dowodowe: konfrontacje trafione=${input.verdict.confrontHits ?? 0}, ekspertyzy lab=${input.verdict.forensicsHits ?? 0}, trafne nici=${threadsResult?.exactHits ?? input.verdict.threadsHits ?? 0}, tropy z pokoju 3D=${input.verdict.roomSpotsFound ?? 0}/4.`
             : '',
           'Stwórz epilogueNarration (maks. 3 krótkie zdania pod głos), truthSummary, timelineBullets (3-4 punkty), falseLeadReveal i chronicleText.',
         ]
@@ -175,6 +177,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const consequenceTree = generateConsequenceTree({
+      won,
+      score,
+      maxScore,
+      culpritName: solution.culpritName,
+      verdict: input.verdict,
+      solution,
+      actionNotes: input.actionNotes,
+    });
+
     const response: FinaleResponse = {
       gameId: input.gameId,
       caseTitle: input.caseTitle,
@@ -194,6 +206,7 @@ export async function POST(req: NextRequest) {
       penaltySuggestion: solution.penaltySuggestion || pickPenalty(input.settings, score),
       chronicleText,
       breakdown,
+      consequenceTree,
       awards,
       interrogationFeedback,
       intensity: input.settings.intensity,

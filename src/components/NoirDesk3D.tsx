@@ -31,10 +31,12 @@ import {
   NoirFilmGradeShader,
 } from '@/src/engine/noir-shaders';
 import {
+  createClockDialTexture,
   createContactShadowTexture,
   createCorkMaps,
   createDossierPaperTexture,
   createLeatherBlotterMaps,
+  createVuMeterTexture,
   createWalnutWoodMaps,
 } from '@/src/engine/noir-textures';
 import {
@@ -231,6 +233,8 @@ export function NoirDesk3D({
     const cork = createCorkMaps(maxAniso);
     const paperTex = createDossierPaperTexture(maxAniso, '#b91c1c');
     const contactTex = createContactShadowTexture();
+    const clockDialTex = createClockDialTexture(maxAniso);
+    const vuMeterTex = createVuMeterTexture(maxAniso);
     disposables.push(
       walnut.map,
       walnut.bumpMap,
@@ -239,7 +243,9 @@ export function NoirDesk3D({
       cork.map,
       cork.bumpMap,
       paperTex,
-      contactTex
+      contactTex,
+      clockDialTex,
+      vuMeterTex
     );
 
     const deskMat = track(
@@ -318,6 +324,25 @@ export function NoirDesk3D({
         thickness: 0.16,
         clearcoat: 1.0,
         depthWrite: false,
+      })
+    );
+    const clockDialMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: clockDialTex,
+        roughness: 0.55,
+        metalness: 0.12,
+      })
+    );
+    const vuMeterMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: vuMeterTex,
+        emissive: 0xd99b42,
+        emissiveMap: vuMeterTex,
+        emissiveIntensity: 0.42,
+        roughness: 0.45,
+        metalness: 0.05,
       })
     );
 
@@ -413,6 +438,8 @@ export function NoirDesk3D({
         crimsonMat,
         lensMat,
         porcelainMat,
+        clockDialMat,
+        vuMeterMat,
       },
       initialPalette.lampShadeHex,
       initialPalette.lampSpotHex,
@@ -855,7 +882,8 @@ export function NoirDesk3D({
         inspectZoom = THREE.MathUtils.damp(inspectZoom, 0, 3.8, delta);
       }
 
-      searchSpot.intensity = THREE.MathUtils.damp(searchSpot.intensity, curInspect ? 8.2 : 0, 6.0, delta);
+      const spotTargetIntensity = curInspect ? (hoveredPropId ? 10.2 : 8.2) : 0;
+      searchSpot.intensity = THREE.MathUtils.damp(searchSpot.intensity, spotTargetIntensity, 6.0, delta);
       if (curInspect && searchSpot.intensity > 0.05) {
         _ndc.set(pointerX, -pointerY);
         _raycaster.setFromCamera(_ndc, camera);
@@ -868,8 +896,8 @@ export function NoirDesk3D({
 
       if (hotspotRing.visible) {
         hotspotRingMat.color.setHex(pal.accentHex);
-        hotspotRingMat.opacity = 0.52 + Math.sin(elapsed * 5.2) * 0.22;
-        const pulseScale = 1 + Math.sin(elapsed * 4.2) * 0.08;
+        hotspotRingMat.opacity = (curInspect ? 0.68 : 0.52) + Math.sin(elapsed * 5.2) * 0.22;
+        const pulseScale = (curInspect ? 1.12 : 1) + Math.sin(elapsed * 4.2) * 0.08;
         hotspotRing.scale.set(pulseScale, pulseScale, 1);
       } else {
         hotspotRingMat.opacity = 0;
