@@ -36,7 +36,7 @@ Pełna gra wymaga serwera Next.js, dlatego nie może być uruchomiona w całośc
 3. Render odczyta `render.yaml`, utworzy usługę `lobo-game` i zbuduje ją z głównego `Dockerfile`.
 4. W formularzu sekretów podaj wartości `GEMINI_API_KEY` i `OPENAI_API_KEY` (co najmniej jeden klucz). `APP_SECRET` zostanie wygenerowany automatycznie.
 5. Uzupełnij pięć wartości Firebase Web: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`. Projekt i baza mają domyślne identyfikatory zapisane w konfiguracji gry. Bez tych pięciu wartości gra uruchomi tryb Solo, ale pokoje Multi pozostaną wyłączone.
-6. Po wdrożeniu otwórz publiczny adres `onrender.com) pokazany na stronie usługi. Kontrola zdrowia działa pod `/api/health`.
+6. Po wdrożeniu otwórz publiczny adres `*.onrender.com`, który Render pokaże na stronie usługi. Kontrola zdrowia działa pod `/api/health`.
 
 Wdrożenie jest powiązane z gałęzią `main` i ma ustawienie `autoDeployTrigger: checksPass`: Render publikuje nowy commit dopiero po przejściu kontroli GitHub Actions. Nie wymaga Vercela ani ręcznego kopiowania obrazu kontenera.
 
