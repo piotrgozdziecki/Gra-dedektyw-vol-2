@@ -1,0 +1,82 @@
+'use client';
+
+import { Component, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
+import type { NoirCameraStage } from '@/src/lib/noir-scene-config';
+import type { ThemeSlug } from '@/src/types/game';
+
+function NoirBackdropFallback() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-0"
+      style={{
+        background:
+          'radial-gradient(ellipse at 68% 24%, rgba(217,119,6,0.18), transparent 52%), radial-gradient(ellipse at 28% 72%, rgba(185,28,28,0.12), transparent 52%), linear-gradient(180deg, #101014 0%, #09090b 100%)',
+      }}
+    />
+  );
+}
+
+class SceneErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  public state = { hasError: false };
+
+  public static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  public render() {
+    if (this.state.hasError) return <NoirBackdropFallback />;
+    return this.props.children;
+  }
+}
+
+const NoirDesk3DClient = dynamic(
+  () => import('./NoirDesk3D').then((module) => module.NoirDesk3D),
+  { ssr: false, loading: () => <NoirBackdropFallback /> }
+);
+
+interface AtmosphereCanvasProps {
+  theme: ThemeSlug;
+  tension?: number;
+  stage?: NoirCameraStage;
+  reducedMotion?: boolean;
+  inspectMode?: boolean;
+  /** Lighter scrim on title/inspect views so the live 3D room stays vibrant and legible */
+  scrim?: 'title' | 'gameplay' | 'inspect';
+}
+
+export function AtmosphereCanvas({
+  theme,
+  tension = 18,
+  stage = 'home',
+  reducedMotion = false,
+  inspectMode = false,
+  scrim = 'gameplay',
+}: AtmosphereCanvasProps) {
+  const scrimBackground =
+    scrim === 'inspect'
+      ? 'radial-gradient(ellipse at 55% 45%, rgba(9,9,11,0) 0%, rgba(9,9,11,0.18) 72%, rgba(5,5,7,0.45) 100%)'
+      : scrim === 'title'
+        ? 'linear-gradient(90deg, rgba(6,6,9,0.88) 0%, rgba(6,6,9,0.68) 32%, rgba(6,6,9,0.16) 62%, rgba(6,6,9,0.08) 100%), linear-gradient(180deg, rgba(6,6,9,0.32) 0%, transparent 22%, transparent 76%, rgba(6,6,9,0.72) 100%)'
+        : 'radial-gradient(ellipse at 50% 35%, rgba(9,9,11,0.32) 0%, rgba(9,9,11,0.68) 68%, rgba(5,5,7,0.86) 100%)';
+
+  return (
+    <>
+      <SceneErrorBoundary>
+        <NoirDesk3DClient
+          theme={theme}
+          tension={tension}
+          stage={stage}
+          reducedMotion={reducedMotion}
+          inspectMode={inspectMode}
+        />
+      </SceneErrorBoundary>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-300"
+        style={{ background: scrimBackground }}
+      />
+    </>
+  );
+}

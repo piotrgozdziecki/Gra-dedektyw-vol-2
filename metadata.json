@@ -1,0 +1,10 @@
+{
+  "name": "Remix Lobo Game",
+  "description": "A dark neo-noir party and investigation game for 1-12 players, featuring encrypted secrets and AI storytelling.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
