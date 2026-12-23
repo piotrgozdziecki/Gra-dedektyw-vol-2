@@ -4,6 +4,10 @@ import { DEFAULT_SETTINGS } from './constants';
 import { buildFallbackIntro } from './fallback';
 import { generateRoomClues, inspectRoomSpot } from './room-search';
 
+// Room clue fixtures call buildFallbackIntro(), which seals the solution with AES-GCM.
+// Keep a deterministic, test-only key so CI does not depend on production secrets.
+process.env.APP_SECRET ??= 'unit-test-secret-key-room-search';
+
 test('generateRoomClues deterministically returns 4 unique 3D room clues for a case', () => {
   const intro = buildFallbackIntro({
     settings: { ...DEFAULT_SETTINGS, theme: 'prl', mode: 'solo_noir', intensity: 3 },
