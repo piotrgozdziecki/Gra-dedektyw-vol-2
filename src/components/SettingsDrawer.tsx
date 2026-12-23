@@ -607,7 +607,7 @@ export function SettingsDrawer({
                       ))}
                     </dl>
                     <p className="text-[11px] leading-snug text-zinc-500">
-                      Klucze ustawia się bezpiecznie w GitHub Repository Secrets — repozytorium automatycznie synchronizuje je z Vercel.
+                      Klucze AI i APP_SECRET ustawiasz w środowisku uruchomieniowym serwera. Konfigurację klienta Firebase dla obrazu GHCR dodajesz jako GitHub Actions secrets.
                     </p>
                   </div>
 
