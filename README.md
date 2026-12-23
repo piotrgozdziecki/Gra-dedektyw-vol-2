@@ -7,26 +7,23 @@ Polska gra śledcza i imprezowa dla 1–12 graczy. Projekt korzysta z **Next.js 
 Repozytorium jest przygotowane pod dwa środowiska GitHub:
 
 1. **GitHub Codespaces** — pełne środowisko developerskie do uruchomienia gry i testowania jej w przeglądarce.
-2. **GitHub Actions + GitHub Container Registry (GHCR)** — automatyczne testy i budowanie obrazu kontenera z pełnym serwerowym silnikiem Next.js.
+2. **GitHub Actions + GitHub Container Registry (GHCR)** — automatyczne kontrole jakości i publikacja obrazu kontenera z pełnym serwerowym silnikiem Next.js.
 
 ### GitHub Codespaces
 
 1. Otwórz repozytorium i wybierz **Code → Codespaces → Create codespace on main**.
-2. Po utworzeniu środowiska doinstaluj zależności, jeśli nie zrobiły się automatycznie:
+2. W terminalu Codespaces uruchom:
    ```bash
    bun install --frozen-lockfile
-   ```
-3. Utwórz lokalny plik środowiskowy i wygeneruj klucz szyfrujący:
-   ```bash
    cp .env.example .env.local
    bun run secret:generate
    ```
-4. Wpisz do `.env.local` przynajmniej `GEMINI_API_KEY` albo `OPENAI_API_KEY`, aby włączyć generowanie spraw przez AI. `APP_SECRET` jest wymagany do szyfrowania tajnych danych sprawy.
-5. Uruchom aplikację:
+3. Wpisz do `.env.local` przynajmniej `GEMINI_API_KEY` albo `OPENAI_API_KEY`, aby włączyć generowanie spraw przez AI. `APP_SECRET` jest wymagany do szyfrowania tajnych danych sprawy.
+4. Uruchom aplikację:
    ```bash
    bun run dev -- --hostname 0.0.0.0
    ```
-6. Otwórz port **3000** w panelu Ports w Codespaces.
+5. Otwórz port **3000** w panelu Ports w Codespaces.
 
 Plik `.env.local` pozostaje w danym Codespace i jest ignorowany przez Git. Nie wklejaj kluczy do kodu, README, issue ani commitów.
 
@@ -45,11 +42,13 @@ Gra będzie dostępna pod `http://localhost:3000`. Kontener używa serwera Node.
 
 ## Automatyzacja GitHub Actions
 
-- **Quality checks** uruchamiają się przy pushu do `main`, pull requeście i ręcznie. Sprawdzają ESLint, TypeScript, testy regresji silnika, testy jednostkowe i produkcyjny build.
-- **Build game runtime image** uruchamia się po pomyślnym przejściu Quality checks na `main` i publikuje kontener do GitHub Container Registry.
-- Obraz: `ghcr.io/piotrgozdziecki/gra-dedektyw-vol-2:main` oraz tag z SHA commita.
+Workflow **Quality checks** uruchamia się przy pushu do `main`, pull requeście i ręcznie. Sprawdza ESLint, TypeScript, testy regresji silnika i testy jednostkowe, a następnie buduje produkcyjny obraz Docker. Przy pull requeście obraz jest tylko testowany. Po udanym pushu do `main` jest publikowany do GitHub Container Registry.
 
-Do samego budowania i publikowania obrazu workflow używa wbudowanego `GITHUB_TOKEN`. Nie wymaga tokenu zewnętrznego ani sekretów AI. Klucze AI, `APP_SECRET` i dane bazy są potrzebne dopiero procesowi uruchomionej aplikacji.
+Obraz:
+- `ghcr.io/piotrgozdziecki/gra-dedektyw-vol-2:main`
+- `ghcr.io/piotrgozdziecki/gra-dedektyw-vol-2:sha-<commit>`
+
+Workflow używa wbudowanego `GITHUB_TOKEN`. Nie wymaga tokenu zewnętrznego ani sekretów AI. Klucze AI, `APP_SECRET` i dane bazy są potrzebne dopiero procesowi uruchomionej aplikacji.
 
 Aby pobrać gotowy obraz na serwerze z Dockerem:
 
