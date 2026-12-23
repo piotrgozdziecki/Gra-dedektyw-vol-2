@@ -12,6 +12,7 @@ import { MotionConfig } from 'motion/react';
 import { SettingsDrawer, type SettingsTab } from './SettingsDrawer';
 import { SoloGameView } from './SoloGameView';
 import { TitleMenuOverlay } from './TitleMenuOverlay';
+import { NoirIntroCinematic } from './NoirIntroCinematic';
 import type { NoirCameraStage } from '@/src/lib/noir-scene-config';
 import { audioEngine } from '@/src/lib/audio';
 import { fetchJsonWithRetry } from '@/src/lib/solo-api';
@@ -58,6 +59,7 @@ import {
 
 export function LoboApp() {
   const [mounted, setMounted] = useState(false);
+  const [showIntro, setShowIntro] = useState(true);
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [nick, setNick] = useState('');
   const [trait, setTrait] = useState('Trzyma pokerową twarz');
@@ -534,6 +536,12 @@ export function LoboApp() {
   return (
     <MotionConfig reducedMotion={settings.reducedMotion ? 'always' : 'user'}>
     <div className="relative min-h-dvh bg-[var(--bg)] text-[var(--ink)]">
+      {showIntro && (
+        <NoirIntroCinematic
+          onComplete={() => setShowIntro(false)}
+          sfxEnabled={settings.sfxEnabled}
+        />
+      )}
       <AtmosphereCanvas
         theme={effectiveTheme}
         tension={currentTension}
