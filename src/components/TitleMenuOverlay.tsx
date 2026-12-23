@@ -509,6 +509,27 @@ export function TitleMenuOverlay({
         )}
       </AnimatePresence>
 
+      {inspectMode && (
+        <div className="pointer-events-auto fixed inset-x-6 bottom-20 z-30 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={onToggleInspect}
+            className="flex items-center gap-2 rounded-xl bg-[var(--accent)] px-6 py-3 font-mono-dossier text-xs font-bold uppercase tracking-widest text-[var(--accent-ink)] shadow-[0_0_30px_rgba(212,168,83,0.4)] transition hover:scale-105 active:scale-95"
+          >
+            <EyeOff className="h-4 w-4" />
+            <span>Pokaż menu główne</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onStartSolo()}
+            className="flex items-center gap-2 rounded-xl border border-amber-500/50 bg-zinc-950/90 px-6 py-3 font-mono-dossier text-xs font-bold uppercase tracking-widest text-amber-400 shadow-xl transition hover:bg-zinc-900 active:scale-95"
+          >
+            <Play className="h-4 w-4 fill-current" />
+            <span>Rozpocznij śledztwo</span>
+          </button>
+        </div>
+      )}
+
       {/* Bottom borderless hint + compact rendering engine switcher */}
       <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
         <p className="hidden font-mono-dossier text-[11px] tracking-wide text-zinc-400 sm:block">
