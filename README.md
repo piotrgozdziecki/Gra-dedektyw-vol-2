@@ -25,7 +25,7 @@ Repozytorium jest przygotowane pod dwa środowiska GitHub:
    ```
 5. Otwórz port **3000** w panelu Ports w Codespaces.
 
-Plik `.env.local` pozostaje w danym Codespace i jest ignorowany przez Git. Nie wklejaj kluczy do kodu, README, issue ani commitów.
+Po wpisaniu zmiennych Firebase w `.env.local` uruchamiaj kontener poleceniem `docker compose --env-file .env.local up --build -d`, aby przekazać je również do etapu kompilacji Next.js. Plik `.env.local` pozostaje w danym Codespace i jest ignorowany przez Git. Nie wklejaj kluczy do kodu, README, issue ani commitów.
 
 ## Uruchomienie jako kontener
 
@@ -35,7 +35,7 @@ W środowisku z Docker Engine i Docker Compose v2:
 cp .env.example .env.local
 bun run secret:generate
 # uzupełnij klucze w .env.local
-docker compose up --build -d
+docker compose --env-file .env.local up --build -d
 ```
 
 Gra będzie dostępna pod `http://localhost:3000`. Kontener używa serwera Node.js 24 i artefaktu `output: standalone` Next.js. Sekrety są przekazywane w czasie uruchomienia z `.env.local`, a nie wbudowywane do obrazu.
@@ -73,11 +73,25 @@ Codespaces nadaje się do pracy i podglądu podczas działania środowiska. GHCR
 | `OPENAI_API_KEY` | Alternatywny dostawca / fallback AI. |
 | `GEMINI_MODEL`, `OPENAI_MODEL` | Opcjonalne modele generowania. |
 | `GEMINI_TTS_MODEL` | Opcjonalny model lektora AI. |
-| `NEXT_PUBLIC_FIREBASE_*` | Konfiguracja klienta Firebase dla pokoi sieciowych. W Firebase włącz Anonymous Authentication i opublikuj `firestore.rules`. |
+| `NEXT_PUBLIC_FIREBASE_API_KEY`, `AUTH_DOMAIN`, `PROJECT_ID`, `STORAGE_BUCKET`, `MESSAGING_SENDER_ID`, `APP_ID`, `DATABASE_ID` | Konfiguracja Firebase dla pokoi Multi. Wszystkie wartości muszą pochodzić z web-appki właściwego projektu gry. |
 | `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME` | Opcjonalne archiwum PostgreSQL. Wymagane razem. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Opcjonalny współdzielony rate limit dla zapytań AI. |
 
 Zmiany `APP_SECRET` mogą uniemożliwić odszyfrowanie wcześniej zapisanych danych. Zachowuj ten sam klucz pomiędzy kolejnymi uruchomieniami tej samej instalacji i przechowuj go poza repozytorium.
+
+
+### Firebase Multi — ważne przed włączeniem pokoi
+
+Konfiguracja Firebase dołączona wcześniej do repozytorium wskazywała inny projekt. Została wyczyszczona, żeby gra nie zapisywała pokoi ani danych graczy w obcej bazie. **Nie wpisuj tutaj konfiguracji z innej aplikacji.**
+
+Aby uruchomić Multi, pobierz konfigurację Web z projektu Firebase przeznaczonego dla tej gry i ustaw komplet zmiennych:
+`NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`, `NEXT_PUBLIC_FIREBASE_DATABASE_ID`.
+
+W Firebase włącz **Authentication → Anonymous**, włącz Google Authentication, jeśli ma działać logowanie Google, oraz opublikuj reguły z `firestore.rules`. Te same wartości ustaw:
+- lokalnie w `.env.local` przed uruchomieniem;
+- jako GitHub Actions repository secrets pod tymi samymi nazwami — są używane jako argumenty builda kontenera, ponieważ Next.js osadza zmienne `NEXT_PUBLIC_*` w kodzie przeglądarki.
+
+To publiczna konfiguracja klienta Firebase, a nie hasło dostępu do serwera. Dostęp do danych kontrolują Firebase Security Rules. Bez kompletnej konfiguracji Firebase można uruchomić i testować grę solo; pokoje Multi pozostaną niedostępne.
 
 ## Lokalne kontrole jakości
 
