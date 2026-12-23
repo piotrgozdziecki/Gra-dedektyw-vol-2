@@ -98,7 +98,7 @@ To publiczna konfiguracja klienta Firebase, a nie hasło dostępu do serwera. Do
 
 ## Lokalne kontrole jakości
 
-Wymagany Node.js 24.x oraz Bun 1.x.
+Wymagany Node.js 22 LTS oraz Bun 1.x.
 
 ```bash
 bun install --frozen-lockfile

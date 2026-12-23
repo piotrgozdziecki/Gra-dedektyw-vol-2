@@ -72,11 +72,18 @@ export function AtmosphereCanvas({
           inspectMode={inspectMode}
         />
       </SceneErrorBoundary>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-300"
-        style={{ background: scrimBackground }}
-      />
+      {scrim === 'title' ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-300 bg-[linear-gradient(180deg,rgba(6,6,9,0.58)_0%,rgba(6,6,9,0.68)_36%,rgba(6,6,9,0.72)_62%,rgba(6,6,9,0.86)_100%)] md:bg-[linear-gradient(90deg,rgba(6,6,9,0.84)_0%,rgba(6,6,9,0.58)_34%,rgba(6,6,9,0.12)_62%,rgba(6,6,9,0.06)_100%)]"
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 transition-opacity duration-300"
+          style={{ background: scrimBackground }}
+        />
+      )}
     </>
   );
 }

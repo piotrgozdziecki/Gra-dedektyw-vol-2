@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { NoirPropId } from './noir-engine-bus';
 import { createSmokePlumeMaterial, createVolumetricConeMaterial } from './noir-shaders';
 
 export interface DeskPropsRefs {
@@ -13,6 +14,7 @@ export interface DeskPropsRefs {
   threadMat: THREE.MeshStandardMaterial;
   lampShadeMat: THREE.MeshPhysicalMaterial;
   bulbMat: THREE.MeshStandardMaterial;
+  interactiveGroups: THREE.Group[];
 }
 
 export interface DeskMaterialPalette {
@@ -313,6 +315,21 @@ export function buildNoirDeskProps(
   gavelGroup.add(soundBlock, gavelHead, gavelBand, gavelHandle);
   scene.add(gavelGroup);
 
+  const tagProp = (grp: THREE.Group, id: NoirPropId) => {
+    grp.userData.noirProp = id;
+    grp.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.userData.noirProp = id;
+      }
+    });
+  };
+  tagProp(boardGroup, 'board');
+  tagProp(lampGroup, 'lamp');
+  tagProp(folderStack, 'dossier');
+  tagProp(recorderGroup, 'tape');
+  tagProp(magGroup, 'magnifier');
+  tagProp(gavelGroup, 'gavel');
+
   return {
     lampShadePivot,
     volumetricMat,
@@ -325,5 +342,6 @@ export function buildNoirDeskProps(
     threadMat,
     lampShadeMat,
     bulbMat,
+    interactiveGroups: [boardGroup, lampGroup, folderStack, recorderGroup, magGroup, gavelGroup],
   };
 }

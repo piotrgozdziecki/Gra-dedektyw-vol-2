@@ -6,9 +6,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['pg', 'firebase-admin'],
   reactStrictMode: true,
   devIndicators: false,
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   typescript: {
     ignoreBuildErrors: false,
   },
@@ -26,6 +23,7 @@ const nextConfig: NextConfig = {
     cpus: 1,
     workerThreads: false,
   },
+  turbopack: {},
   transpilePackages: ['motion'],
   webpack: (config, {dev}) => {
     // HMR is disabled in AI Studio via DISABLE_HMR env var.

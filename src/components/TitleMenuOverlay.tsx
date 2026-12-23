@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
@@ -30,9 +30,12 @@ import {
   getIntensityMeta,
   getThemeMeta,
 } from '@/src/lib/constants';
+import { audioEngine } from '@/src/lib/audio';
 import {
   getRenderEngineQuality,
   setRenderEngineQuality,
+  subscribeNoirPropClick,
+  subscribeRenderEngineQuality,
   type RenderEngineQuality,
 } from '@/src/engine/noir-engine-bus';
 import type { NoirCameraStage } from '@/src/lib/noir-scene-config';
@@ -129,8 +132,10 @@ export function TitleMenuOverlay({
 }: TitleMenuOverlayProps) {
   const [drawer, setDrawer] = useState<ActiveDrawer>('none');
   const [categoryFilter, setCategoryFilter] = useState<'all' | ThemeCategory>('all');
-  const [engineQuality, setEngineQuality] = useState<RenderEngineQuality>(() =>
-    getRenderEngineQuality()
+  const engineQuality = useSyncExternalStore(
+    subscribeRenderEngineQuality,
+    getRenderEngineQuality,
+    (): RenderEngineQuality => 'cinematic'
   );
 
   const effectiveTheme = previewTheme ?? settings.theme;
@@ -181,8 +186,31 @@ export function TitleMenuOverlay({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawer, inspectMode, onPreviewStage, onPreviewTheme, onStartSolo, onToggleInspect]);
 
+  useEffect(() => {
+    return subscribeNoirPropClick((prop) => {
+      if (drawer !== 'none') return;
+      if (prop === 'lamp') {
+        audioEngine.playSfx('lampClick', settings.sfxEnabled);
+      } else if (prop === 'dossier') {
+        audioEngine.playSfx('stampSlam', settings.sfxEnabled);
+        onStartSolo();
+      } else if (prop === 'board') {
+        audioEngine.playSfx('threadPull', settings.sfxEnabled);
+        setDrawer('themes');
+        onPreviewStage('solo_akta');
+      } else if (prop === 'tape') {
+        audioEngine.playSfx('leakRadio', settings.sfxEnabled);
+        setDrawer('modes');
+        onPreviewStage('solo_podejrzani');
+      } else if (prop === 'gavel') {
+        audioEngine.playSfx('gavel', settings.sfxEnabled);
+      } else {
+        audioEngine.playSfx('click', settings.sfxEnabled);
+      }
+    });
+  }, [drawer, onPreviewStage, onStartSolo, settings.sfxEnabled]);
+
   const handleEngineChange = (q: RenderEngineQuality) => {
-    setEngineQuality(q);
     setRenderEngineQuality(q);
   };
 
@@ -289,7 +317,7 @@ export function TitleMenuOverlay({
                 viewBox="0 0 360 94"
                 role="img"
                 aria-label="LOBO"
-                className="h-auto w-[240px] sm:w-[310px]"
+                className="h-auto w-[240px] drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] sm:w-[310px]"
               >
                 <g transform="translate(2, 12)">
                   <circle
@@ -337,12 +365,17 @@ export function TitleMenuOverlay({
                   opacity="0.85"
                 />
               </svg>
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-300">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-zinc-100 [text-shadow:0_2px_10px_rgba(0,0,0,0.95)]">
                 <span className="font-semibold text-[var(--accent)]">{activeModeMeta.label}</span>
-                <span aria-hidden="true" className="text-zinc-600">·</span>
+                <span aria-hidden="true" className="text-zinc-500">·</span>
                 <span>{themeMeta.label}</span>
-                <span aria-hidden="true" className="text-zinc-600">·</span>
-                <span className="tabular-nums" style={{ color: intensityMeta.color }}>
+                <span aria-hidden="true" className="text-zinc-500">·</span>
+                <span
+                  className={`tabular-nums font-semibold ${
+                    settings.intensity >= 4 ? 'text-red-400' : ''
+                  }`}
+                  style={settings.intensity >= 4 ? undefined : { color: intensityMeta.color }}
+                >
                   Ostrość {settings.intensity}/4
                 </span>
               </div>
@@ -470,8 +503,8 @@ export function TitleMenuOverlay({
       </AnimatePresence>
 
       {/* Bottom borderless hint + compact rendering engine switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-mono-dossier text-[11px] tracking-wide text-zinc-400">
+      <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-between">
+        <p className="hidden font-mono-dossier text-[11px] tracking-wide text-zinc-400 sm:block">
           Enter Start · H Widok 3D · Esc Zamknij panel
         </p>
 

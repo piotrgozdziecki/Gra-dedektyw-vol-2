@@ -180,8 +180,14 @@ export function EvidenceCard({
               {card.title}
             </h4>
             {!isBurned && (
-              <span className="shrink-0 font-mono-dossier text-[10px] text-zinc-500">
-                {revealed ? 'Jawny' : 'Tajny'}
+              <span className="shrink-0 font-mono-dossier text-[10px]">
+                {revealed ? (
+                  <span className="text-zinc-400">Jawny</span>
+                ) : (
+                  <span className="rounded border border-[var(--accent)]/55 bg-zinc-950/90 px-1.5 py-0.5 text-[9px] font-bold tracking-[0.14em] text-[var(--accent)]">
+                    UTAJNIONE
+                  </span>
+                )}
               </span>
             )}
           </div>
@@ -195,15 +201,6 @@ export function EvidenceCard({
           )}
         </div>
       </div>
-
-      {!revealed && !isBurned && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 top-12 -rotate-12 border border-[var(--accent)]/60 bg-zinc-950/92 px-2 py-1 font-mono-dossier text-[9px] font-bold tracking-[0.2em] text-[var(--accent)] shadow-lg"
-        >
-          UTAJNIONE
-        </div>
-      )}
 
       {!isBurned && (onSelect || actionsSlot) && (
         <div

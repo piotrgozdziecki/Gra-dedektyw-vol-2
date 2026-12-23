@@ -1,4 +1,4 @@
-# Build stage — Bun install/build, Node 24 runtime.
+# Build stage — Bun install/build, Node 22 LTS runtime.
 FROM oven/bun:1 AS deps
 WORKDIR /app
 COPY package.json bun.lock ./
@@ -31,7 +31,7 @@ RUN mkdir -p public
 # Build-only placeholders: never copied to the runtime image as secrets.
 RUN GEMINI_API_KEY=ci-build-placeholder APP_SECRET=ci-only-build-secret-not-used-for-deployment bun run build
 
-FROM node:24-bookworm-slim AS runner
+FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

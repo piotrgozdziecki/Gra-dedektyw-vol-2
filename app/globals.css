@@ -2,9 +2,6 @@
 
 :root,
 [data-theme="prl"] {
-  --font-oswald: "Oswald";
-  --font-sans-body: "Plus Jakarta Sans";
-  --font-jetbrains-mono: "JetBrains Mono";
   --bg: #09090b;
   --surface: #111115;
   --surface-2: #18181f;

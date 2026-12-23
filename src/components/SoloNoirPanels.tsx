@@ -454,6 +454,10 @@ export function SoloSuspectsPanel({
             ))}
           </select>
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono-dossier text-[10px] uppercase tracking-wider text-zinc-400">
+          <span>Zamiar: <strong className="text-red-300">Uderz dowodem</strong> (trafienie łamie alibi · pudło zwiększa napięcie)</span>
+          <span className="text-zinc-500">Prześwietl = pewne info bez ryzyka</span>
+        </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { buildContradictionMatrix } from '@/src/lib/contradiction-matrix';
 import { computeInvestigationProgress } from '@/src/lib/solo-mechanics';
 import { NpcPortrait } from './NpcPortrait';
@@ -61,6 +61,22 @@ export function SoloVerdictPanel({
     burnedEvidenceIds: active.burnedEvidenceIds,
     testedPairs,
   });
+
+  const selectedMark = selectedSuspect ? (suspectMarks[selectedSuspect.id] ?? 'none') : 'none';
+  const selectedHits = selectedSuspect
+    ? crackedHits.filter((p) => p.npcId === selectedSuspect.id).length
+    : 0;
+  const otherHitSuspect = selectedSuspect
+    ? caseData.suspects.find(
+        (s) => s.id !== selectedSuspect.id && crackedHits.some((p) => p.npcId === s.id)
+      )
+    : undefined;
+  const consistencyWarning =
+    selectedMark === 'cleared'
+      ? `Uwaga: oznaczyłeś ${selectedSuspect?.name ?? 'tę osobę'} jako „Oczyszczony”.`
+      : selectedHits === 0 && otherHitSuspect
+        ? `Uwaga: masz już złamane alibi u ${otherHitSuspect.name}, a wybrany cel ma 0 trafień.`
+        : null;
 
   return (
     <div className="space-y-4 rounded-xl border border-[var(--accent)]/60 bg-[var(--surface)] p-4">
@@ -205,6 +221,27 @@ export function SoloVerdictPanel({
           ))}
         </select>
       </div>
+      <div
+        data-testid="verdict-hypothesis"
+        className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-950/95 p-3.5"
+      >
+        <div className="font-mono-dossier text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+          Hipoteza aktu oskarżenia
+        </div>
+        <p className="text-sm leading-relaxed text-zinc-200">
+          <strong className="text-[var(--accent)]">{selectedSuspect?.name ?? 'Podejrzany'}</strong>{' '}
+          działał(a) z powodu:{' '}
+          <strong className="text-zinc-100">{motive || '—'}</strong>, wykorzystując metodę:{' '}
+          <strong className="text-zinc-100">{method || '—'}</strong>.
+        </p>
+        {consistencyWarning && (
+          <div className="flex items-start gap-2 border-t border-zinc-800/80 pt-2 text-xs text-amber-300">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{consistencyWarning}</span>
+          </div>
+        )}
+      </div>
+
       <button
         type="button"
         disabled={busy}

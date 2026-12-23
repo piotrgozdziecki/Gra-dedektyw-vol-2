@@ -47,42 +47,42 @@ export function createRainWindowMaterial(initialAccentHex: number, initialSkyHex
         vec2 uv = vUv;
 
         // Vertical night sky gradient with moody horizon glow
-        vec3 baseTop = uSky * 0.16;
-        vec3 baseHor = mix(uSky * 0.34, uAccent * 0.26, 0.35 + uTension * 0.3);
+        vec3 baseTop = uSky * 0.24;
+        vec3 baseHor = mix(uSky * 0.48, uAccent * 0.36, 0.38 + uTension * 0.28);
         vec3 col = mix(baseHor, baseTop, smoothstep(0.08, 0.92, uv.y));
 
         // Distant soft cityscape silhouette band
         float cityId = floor(uv.x * 22.0);
         float bldgH = 0.16 + hash21(vec2(cityId, 3.7)) * 0.28;
         float isCity = step(uv.y, bldgH);
-        col = mix(col, col * 0.28, isCity * 0.82);
+        col = mix(col, col * 0.32, isCity * 0.78);
 
         // Warm & accent bokeh windows on skyline
         vec2 winGrid = vec2(uv.x * 66.0, uv.y * 28.0);
         vec2 winId = floor(winGrid);
         vec2 winF = fract(winGrid);
         float winRnd = hash21(winId + 9.1);
-        float lit = step(0.76, winRnd) * isCity;
+        float lit = step(0.74, winRnd) * isCity;
         float winMask = smoothstep(0.28, 0.34, winF.x) * smoothstep(0.74, 0.68, winF.x)
                       * smoothstep(0.24, 0.32, winF.y) * smoothstep(0.76, 0.68, winF.y);
         float flicker = 0.85 + 0.15 * sin(uTime * 1.4 + winRnd * 40.0);
-        vec3 winCol = winRnd > 0.9 ? uAccent * 1.45 : vec3(1.0, 0.82, 0.56);
-        col += winCol * lit * winMask * 0.55 * flicker;
+        vec3 winCol = winRnd > 0.89 ? uAccent * 1.75 : vec3(1.0, 0.84, 0.58);
+        col += winCol * lit * winMask * 0.78 * flicker;
 
         // Soft glowing bokeh orb accents through misty glass
-        float b1 = smoothstep(0.24, 0.0, length(uv - vec2(0.26 + sin(uTime * 0.12) * 0.02, 0.34)));
-        float b2 = smoothstep(0.32, 0.0, length(uv - vec2(0.72 + cos(uTime * 0.1) * 0.02, 0.42)));
-        col += uAccent * b1 * 0.28 + mix(uSky, uAccent, 0.45) * b2 * 0.2;
+        float b1 = smoothstep(0.26, 0.0, length(uv - vec2(0.26 + sin(uTime * 0.12) * 0.02, 0.34)));
+        float b2 = smoothstep(0.34, 0.0, length(uv - vec2(0.72 + cos(uTime * 0.1) * 0.02, 0.42)));
+        col += uAccent * b1 * 0.42 + mix(uSky, uAccent, 0.45) * b2 * 0.3;
 
         // Layered falling rain streaks running down the pane
         float r1 = rainStreak(uv, 0.52 + uTension * 0.35, 34.0, 1.3);
         float r2 = rainStreak(uv, 0.82 + uTension * 0.42, 58.0, 7.9);
         float r3 = rainStreak(uv, 0.34 + uTension * 0.25, 22.0, 15.2);
-        vec3 rainCol = mix(vec3(0.78, 0.88, 1.0), uAccent, 0.35);
-        col += rainCol * (r1 * 0.36 + r2 * 0.22 + r3 * 0.28);
+        vec3 rainCol = mix(vec3(0.82, 0.9, 1.0), uAccent, 0.32);
+        col += rainCol * (r1 * 0.44 + r2 * 0.28 + r3 * 0.34);
 
         // Occasional cool distant lightning burst
-        col += mix(vec3(0.72, 0.86, 1.0), uAccent, 0.25) * uLightning * (0.45 + 0.55 * smoothstep(0.2, 1.0, uv.y));
+        col += mix(vec3(0.72, 0.86, 1.0), uAccent, 0.25) * uLightning * (0.48 + 0.55 * smoothstep(0.2, 1.0, uv.y));
 
         // Venetian blind horizontal slats
         float slatPhase = fract(uv.y * 14.0);
@@ -190,6 +190,46 @@ export function createSmokePlumeMaterial(initialHex: number): THREE.ShaderMateri
       }
     `,
     transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+}
+
+// Soft diagonal Venetian-blinds gobo light cast across the leather blotter from the rain window
+export function createBlindsGoboMaterial(initialHex: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(initialHex) },
+      uIntensity: { value: 0.14 },
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        // Diagonal slats angled away from the left rain window
+        float diag = vUv.y * 8.5 + vUv.x * 2.2 + sin(uTime * 0.25) * 0.04;
+        float slat = smoothstep(0.24, 0.42, fract(diag)) * smoothstep(0.92, 0.72, fract(diag));
+        // Elliptical soft falloff toward blotter edges
+        vec2 c = (vUv - 0.5) * vec2(1.9, 2.0);
+        float radial = smoothstep(1.05, 0.18, length(c));
+        // Stronger toward the window side (left / far edge)
+        float windowBias = smoothstep(1.0, 0.12, vUv.x * 0.75 + vUv.y * 0.25);
+        float alpha = slat * radial * (0.45 + 0.55 * windowBias) * uIntensity;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
   });

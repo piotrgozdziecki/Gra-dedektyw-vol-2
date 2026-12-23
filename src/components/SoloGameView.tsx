@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock, FileText, FlaskConical, Network, Sparkles } from 'lucide-react';
 import { audioEngine } from '@/src/lib/audio';
-import { triggerNoirPulse } from '@/src/engine/noir-engine-bus';
+import { subscribeNoirPropClick, triggerNoirPulse } from '@/src/engine/noir-engine-bus';
 import {
   computeDirectorCue,
   getPulseForAction,
@@ -65,6 +65,7 @@ export function SoloGameView({
 }: SoloGameViewProps) {
   const { caseData, settings } = active;
   const [tab, setTab] = useState<SoloTabId>('akta');
+  const [analysisTab, setAnalysisTab] = useState<'lab' | 'threads' | 'timeline' | 'notes'>('lab');
   const [aceFeedback, setAceFeedback] = useState('');
   const [aceTone, setAceTone] = useState<'hit' | 'backfire' | 'safe' | null>(null);
   const [aceBusy, setAceBusy] = useState(false);
@@ -83,6 +84,33 @@ export function SoloGameView({
       onSceneStageChange('solo_akta');
     }
   }, [tab, settings.mode, hasPendingEvent, onSceneStageChange]);
+
+  useEffect(() => {
+    if (settings.mode !== 'solo_noir') return;
+    return subscribeNoirPropClick((prop) => {
+      if (prop === 'lamp') {
+        audioEngine.playSfx('lampClick', settings.sfxEnabled);
+        triggerNoirPulse({ trauma: 0.08, flashStrength: 0.45, focusBoost: 0.8 });
+      } else if (prop === 'board') {
+        audioEngine.playSfx('threadPull', settings.sfxEnabled);
+        setTab('notatka');
+        setAnalysisTab('threads');
+      } else if (prop === 'dossier') {
+        audioEngine.playSfx('click', settings.sfxEnabled);
+        setTab('akta');
+      } else if (prop === 'tape') {
+        audioEngine.playSfx('leakRadio', settings.sfxEnabled);
+        setTab('podejrzani');
+      } else if (prop === 'magnifier') {
+        audioEngine.playSfx('click', settings.sfxEnabled);
+        setTab('notatka');
+        setAnalysisTab('lab');
+      } else if (prop === 'gavel') {
+        audioEngine.playSfx('gavel', settings.sfxEnabled);
+        setTab('werdykt');
+      }
+    });
+  }, [settings.mode, settings.sfxEnabled]);
   const [culpritId, setCulpritId] = useState(caseData.suspects[0]?.id ?? '');
   const [motive, setMotive] = useState(caseData.motiveOptions[0] ?? '');
   const [method, setMethod] = useState(caseData.methodOptions[0] ?? '');
@@ -1103,35 +1131,95 @@ export function SoloGameView({
             />
           )}
           {tab === 'notatka' && (
-            <div className="space-y-4">
-              <SoloForensicsPanel
-                active={active}
-                sfxEnabled={settings.sfxEnabled}
-                onUpdate={onUpdate}
-              />
-              <SoloRedThreadsPanel
-                evidence={caseData.evidence.filter((e) => !active.burnedEvidenceIds.includes(e.id))}
-                suspects={caseData.suspects}
-                links={active.evidenceLinks ?? []}
-                sfxEnabled={settings.sfxEnabled}
-                onChange={(nextLinks) => onUpdate({ ...active, evidenceLinks: nextLinks })}
-              />
-              <SoloTimelineGame
-                gameId={active.gameId}
-                solutionBlob={caseData.solutionBlob}
-                sfxEnabled={settings.sfxEnabled}
-                existingResult={active.timelineResult ?? null}
-                onResult={(result) => {
-                  onUpdate({
-                    ...active,
-                    timelineResult: result,
-                    timelineBonus: result.bonusPoints,
-                    confrontBonus: (active.confrontBonus ?? 0) + result.bonusPoints,
-                    actionLog: [`Rekonstrukcja osi czasu: ${result.hits}/${result.total} (+${result.bonusPoints} pkt)`, ...active.actionLog].slice(0, 12),
-                  });
-                }}
-              />
-              <SoloNotesPanel active={active} onUpdateNotes={(notes) => onUpdate({ ...active, notes })} />
+            <div className="space-y-3.5">
+              <div
+                role="tablist"
+                aria-label="Narzędzia analizy"
+                className="grid grid-cols-2 gap-1.5 rounded-xl border border-zinc-800/90 bg-zinc-950/95 p-1.5 sm:grid-cols-4"
+              >
+                {(
+                  [
+                    { id: 'lab', label: 'Laboratorium', Icon: FlaskConical },
+                    { id: 'threads', label: 'Czerwone nici', Icon: Network },
+                    { id: 'timeline', label: 'Oś czasu', Icon: Clock },
+                    { id: 'notes', label: 'Notatnik', Icon: FileText },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const isActive = analysisTab === id;
+                  const countBadge =
+                    id === 'threads'
+                      ? (active.evidenceLinks?.length ?? 0)
+                      : id === 'notes'
+                        ? active.twistHistory.length
+                        : id === 'timeline' && active.timelineResult
+                          ? `${active.timelineResult.hits}/${active.timelineResult.total}`
+                          : null;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      data-testid={`analysis-tab-${id}`}
+                      onClick={() => {
+                        setAnalysisTab(id);
+                        audioEngine.playSfx(
+                          id === 'threads' ? 'threadPull' : 'click',
+                          settings.sfxEnabled
+                        );
+                      }}
+                      className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border px-2.5 font-mono-dossier text-[10px] font-bold uppercase tracking-wider transition ${
+                        isActive
+                          ? 'border-[var(--accent)]/80 bg-[var(--surface)] text-[var(--accent)]'
+                          : 'border-transparent bg-transparent text-zinc-400 hover:bg-zinc-900/70 hover:text-zinc-200'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{label}</span>
+                      {countBadge !== null && countBadge !== 0 && (
+                        <span className="ml-0.5 text-[9px] text-zinc-500">({countBadge})</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {analysisTab === 'lab' && (
+                <SoloForensicsPanel
+                  active={active}
+                  sfxEnabled={settings.sfxEnabled}
+                  onUpdate={onUpdate}
+                />
+              )}
+              {analysisTab === 'threads' && (
+                <SoloRedThreadsPanel
+                  evidence={caseData.evidence.filter((e) => !active.burnedEvidenceIds.includes(e.id))}
+                  suspects={caseData.suspects}
+                  links={active.evidenceLinks ?? []}
+                  sfxEnabled={settings.sfxEnabled}
+                  onChange={(nextLinks) => onUpdate({ ...active, evidenceLinks: nextLinks })}
+                />
+              )}
+              {analysisTab === 'timeline' && (
+                <SoloTimelineGame
+                  gameId={active.gameId}
+                  solutionBlob={caseData.solutionBlob}
+                  sfxEnabled={settings.sfxEnabled}
+                  existingResult={active.timelineResult ?? null}
+                  onResult={(result) => {
+                    onUpdate({
+                      ...active,
+                      timelineResult: result,
+                      timelineBonus: result.bonusPoints,
+                      confrontBonus: (active.confrontBonus ?? 0) + result.bonusPoints,
+                      actionLog: [`Rekonstrukcja osi czasu: ${result.hits}/${result.total} (+${result.bonusPoints} pkt)`, ...active.actionLog].slice(0, 12),
+                    });
+                  }}
+                />
+              )}
+              {analysisTab === 'notes' && (
+                <SoloNotesPanel active={active} onUpdateNotes={(notes) => onUpdate({ ...active, notes })} />
+              )}
             </div>
           )}
           {tab === 'werdykt' && (

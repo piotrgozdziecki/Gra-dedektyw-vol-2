@@ -19,7 +19,6 @@ import {
 import type { DirectorCue } from '@/src/lib/action-director';
 import type { NoirStageMeta } from '@/src/lib/game-stages';
 import type { SoloTabId } from './SoloCaseChrome';
-import { StampBadge } from './DossierSvg';
 
 const HUD_EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -78,9 +77,13 @@ export function DirectorTopBar({
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-4">
         {/* Case identity */}
         <div className="min-w-0 flex-1 basis-[170px] sm:max-w-[260px]">
-          <div className="flex items-center gap-1.5 font-mono-dossier text-[9px] uppercase tracking-[0.18em] text-[var(--accent)]">
+          <div className="flex min-w-0 items-center gap-1.5 font-mono-dossier text-[9px] uppercase tracking-[0.18em] text-[var(--accent)]">
             <span className="truncate">{settingLabel}</span>
-            {fallbackUsed && <StampBadge label="OFFLINE" tone="muted" />}
+            {fallbackUsed && (
+              <span className="shrink-0 rounded border border-zinc-600/80 bg-zinc-900 px-1.5 py-[1px] text-[8px] font-bold tracking-[0.14em] text-zinc-300">
+                OFFLINE
+              </span>
+            )}
           </div>
           <h1 className="truncate font-display text-base font-bold uppercase tracking-wide text-zinc-100 sm:text-lg">
             {title}
@@ -445,7 +448,7 @@ export function DirectorActionDock({
             {hasPendingEvent ? (
               <>
                 <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="max-w-[160px] truncate">{pendingEventTitle || 'Zdarzenie'}</span>
+                <span className="max-w-[165px] truncate sm:max-w-[260px]">{pendingEventTitle || 'Zdarzenie'}</span>
               </>
             ) : (
               <>

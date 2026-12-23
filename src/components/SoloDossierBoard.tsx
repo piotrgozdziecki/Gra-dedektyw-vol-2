@@ -194,13 +194,13 @@ export function SoloDossierBoard({
       </motion.div>
 
       {/* Available Evidence Pool */}
-      <div className="space-y-3 lg:col-span-7" data-testid="dossier-evidence-pool">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 font-mono-dossier text-[11px] text-zinc-400">
+      <div className="min-w-0 space-y-3 lg:col-span-7" data-testid="dossier-evidence-pool">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 font-mono-dossier text-[11px] text-zinc-400">
           <span className="uppercase tracking-wider text-zinc-300">
             Akta sprawy · Tropy ({poolCards.length})
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[var(--accent)]">
-            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[var(--accent)]">
+            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Lupy: {lupyLeft}/3 · Aktywne: {activeCount}
             {burnedCount > 0 ? ` · Spalone: ${burnedCount}` : ''}
           </span>

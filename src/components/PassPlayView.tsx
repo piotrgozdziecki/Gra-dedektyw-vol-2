@@ -119,8 +119,10 @@ export function PassPlayView({
     }
   }, [session?.stage, onSceneStageChange]);
 
+  const liveChallengeId = session?.liveChallenge?.id;
+  const liveChallengeStatus = session?.liveChallenge?.status;
   useEffect(() => {
-    if (!session?.liveChallenge || session.liveChallenge.status !== 'active') return;
+    if (!liveChallengeId || liveChallengeStatus !== 'active') return;
     if (challengeSecLeft <= 0) return;
     const id = window.setInterval(() => {
       setChallengeSecLeft((prev) => {
@@ -146,7 +148,7 @@ export function PassPlayView({
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [session?.liveChallenge?.id, session?.liveChallenge?.status, challengeSecLeft, settings.sfxEnabled]);
+  }, [liveChallengeId, liveChallengeStatus, challengeSecLeft, settings.sfxEnabled]);
 
   useEffect(() => {
     if (session?.stage !== 'court' || courtSecLeft <= 0) return;

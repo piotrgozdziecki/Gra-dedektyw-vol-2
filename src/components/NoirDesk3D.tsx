@@ -11,12 +11,20 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { buildNoirDeskProps } from '@/src/engine/noir-props';
 import {
-  getRenderEngineQuality,
+  computeResponsiveCameraOffset,
+  createFpsGuard,
+} from '@/src/engine/noir-adaptive';
+import {
+  emitNoirPropClick,
+  ensureInitialRenderQuality,
+  setRenderEngineQuality,
   subscribeNoirPulse,
   subscribeRenderEngineQuality,
+  type NoirPropId,
   type RenderEngineQuality,
 } from '@/src/engine/noir-engine-bus';
 import {
+  createBlindsGoboMaterial,
   createRainWindowMaterial,
   NoirFilmGradeShader,
 } from '@/src/engine/noir-shaders';
@@ -45,11 +53,32 @@ interface NoirDesk3DProps {
 }
 
 // Reusable scratch math objects (zero GC in render loop)
-const _dummy = new THREE.Object3D();
 const _targetPos = new THREE.Vector3();
 const _lookAt = new THREE.Vector3();
 const _currentLook = new THREE.Vector3(0.35, 0.92, -0.55);
 const _scratchColor = new THREE.Color();
+const _raycaster = new THREE.Raycaster();
+const _ndc = new THREE.Vector2();
+
+function createBokehDustTexture(): THREE.CanvasTexture {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(255,244,214,0.85)');
+    grad.addColorStop(0.28, 'rgba(255,214,150,0.42)');
+    grad.addColorStop(0.68, 'rgba(255,190,110,0.08)');
+    grad.addColorStop(1, 'rgba(255,180,90,0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export function NoirDesk3D({
   theme,
@@ -61,6 +90,7 @@ export function NoirDesk3D({
   const mountRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({ theme, tension, stage, reducedMotion, inspectMode });
   const [contextLost, setContextLost] = useState(false);
+  const [activeQualityLabel, setActiveQualityLabel] = useState<RenderEngineQuality>('cinematic');
 
   useEffect(() => {
     stateRef.current = { theme, tension, stage, reducedMotion, inspectMode };
@@ -124,7 +154,7 @@ export function NoirDesk3D({
     const initialPalette = getThemeScenePalette(stateRef.current.theme);
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(initialPalette.bgHex);
-    scene.fog = new THREE.FogExp2(initialPalette.fogHex, 0.072);
+    scene.fog = new THREE.FogExp2(initialPalette.fogHex, 0.036);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -291,17 +321,40 @@ export function NoirDesk3D({
     blotter.receiveShadow = true;
     scene.add(blotter);
 
-    // Studio plaster back wall framing the animated rain window & corkboard
+    // Subtle Venetian-blinds gobo light projection angled from the rain window across the blotter
+    const blindsGoboMat = track(createBlindsGoboMaterial(initialPalette.rimHex));
+    const blindsGobo = new THREE.Mesh(track(new THREE.PlaneGeometry(7.8, 4.4)), blindsGoboMat);
+    blindsGobo.rotation.x = -Math.PI / 2;
+    blindsGobo.position.set(0.1, 0.041, 0.12);
+    blindsGobo.renderOrder = 2;
+    scene.add(blindsGobo);
+
+    // Studio plaster back wall with subtle vertical architectural wainscoting ribs
     const backWallMat = track(
       new THREE.MeshStandardMaterial({
-        color: 0x16141a,
-        roughness: 0.94,
-        metalness: 0.05,
+        color: 0x0f0e13,
+        roughness: 0.96,
+        metalness: 0.04,
       })
     );
     const backWall = new THREE.Mesh(track(new THREE.PlaneGeometry(22, 10)), backWallMat);
     backWall.position.set(0, 3.7, -2.92);
     scene.add(backWall);
+
+    const ribGeo = track(new THREE.BoxGeometry(0.08, 7.6, 0.06));
+    const ribMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0x1a1518,
+        roughness: 0.78,
+        metalness: 0.08,
+      })
+    );
+    for (let rx = -6.4; rx <= 6.8; rx += 1.1) {
+      if (rx > -5.5 && rx < -1.1) continue; // leave rain window unobstructed
+      const rib = new THREE.Mesh(ribGeo, ribMat);
+      rib.position.set(rx, 3.6, -2.89);
+      scene.add(rib);
+    }
 
     // Animated GLSL Rain-Streaked Noir Window with Venetian Blinds on the left-center horizon
     const rainWindowMat = track(
@@ -364,40 +417,48 @@ export function NoirDesk3D({
       scene.add(disc);
     });
 
-    // Instanced dust motes swirling through the volumetric cone & window rays
-    const dustCount = 128;
-    const dustGeo = track(new THREE.SphereGeometry(0.017, 6, 6));
+    // Soft glowing golden bokeh dust motes drifting inside lamp cone & window rays
+    const dustCount = 72;
+    const dustTex = track(createBokehDustTexture());
+    const dustSeeds = Array.from({ length: dustCount }, () => {
+      const nearLamp = Math.random() < 0.65;
+      return {
+        x: nearLamp ? (Math.random() - 0.5) * 3.2 + 0.45 : (Math.random() - 0.5) * 3.8 - 2.6,
+        y: 0.25 + Math.random() * 2.8,
+        z: nearLamp ? (Math.random() - 0.5) * 2.2 - 0.25 : (Math.random() - 0.5) * 2.4 - 1.5,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.09 + Math.random() * 0.18,
+      };
+    });
+    const dustPositions = new Float32Array(dustCount * 3);
+    dustSeeds.forEach((s, idx) => {
+      dustPositions[idx * 3] = s.x;
+      dustPositions[idx * 3 + 1] = s.y;
+      dustPositions[idx * 3 + 2] = s.z;
+    });
+    const dustGeo = track(new THREE.BufferGeometry());
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
     const dustMat = track(
-      new THREE.MeshBasicMaterial({
+      new THREE.PointsMaterial({
         color: initialPalette.dustHex,
+        map: dustTex,
+        size: 0.095,
+        sizeAttenuation: true,
         transparent: true,
-        opacity: 0.5,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
       })
     );
-    const dustMesh = new THREE.InstancedMesh(dustGeo, dustMat, dustCount);
-    const dustSeeds = Array.from({ length: dustCount }, () => ({
-      x: (Math.random() - 0.5) * 8.2 + 0.2,
-      y: 0.2 + Math.random() * 3.8,
-      z: (Math.random() - 0.5) * 4.8 - 0.6,
-      phase: Math.random() * Math.PI * 2,
-      speed: 0.16 + Math.random() * 0.34,
-      scale: 0.6 + Math.random() * 1.1,
-    }));
-    dustSeeds.forEach((s, idx) => {
-      _dummy.position.set(s.x, s.y, s.z);
-      _dummy.scale.setScalar(s.scale);
-      _dummy.updateMatrix();
-      dustMesh.setMatrixAt(idx, _dummy.matrix);
-    });
-    dustMesh.computeBoundingSphere();
-    dustMesh.frustumCulled = false;
-    scene.add(dustMesh);
+    const dustPoints = new THREE.Points(dustGeo, dustMat);
+    dustPoints.frustumCulled = false;
+    scene.add(dustPoints);
 
     // GPU Post-Processing Pipeline (Bloom + Custom Film Grade & Tension Chromatic Pass)
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
     let filmPass: ShaderPass | null = null;
-    let activeQuality: RenderEngineQuality = getRenderEngineQuality();
+    let activeQuality: RenderEngineQuality = ensureInitialRenderQuality(isSoftwareGl);
 
     if (!isSoftwareGl) {
       composer = new EffectComposer(renderer);
@@ -408,11 +469,26 @@ export function NoirDesk3D({
       filmPass.uniforms.uTint.value.setHex(initialPalette.accentHex);
       composer.addPass(filmPass);
       composer.addPass(new OutputPass());
-      renderer.compile(scene, camera);
     }
 
-    const unsubQuality = subscribeRenderEngineQuality((q) => {
+    const fpsGuard = createFpsGuard({
+      slowFrameMs: 40,
+      sampleWindow: 45,
+      warmupFrames: 75,
+      cooldownFrames: 120,
+    });
+    let lampOn = true;
+    let lampBlend = 1;
+
+    const applyQualityProfile = (q: RenderEngineQuality) => {
       activeQuality = q;
+      fpsGuard.reset();
+      const allowShadows = !isSoftwareGl && q !== 'performance';
+      renderer.shadowMap.enabled = allowShadows;
+      keyLight.castShadow = allowShadows;
+      if (studioSoftbox) {
+        studioSoftbox.visible = !isSoftwareGl && q === 'cinematic';
+      }
       if (bloomPass) {
         bloomPass.enabled = q === 'cinematic';
         bloomPass.strength = q === 'cinematic' ? 0.38 : 0;
@@ -420,12 +496,22 @@ export function NoirDesk3D({
       if (filmPass) {
         filmPass.enabled = q !== 'performance';
       }
-      renderer.setPixelRatio(
-        isSoftwareGl ? 1 : q === 'performance' ? 1 : Math.min(window.devicePixelRatio, 2)
-      );
-      renderer.setSize(container.clientWidth || window.innerWidth, Math.max(1, container.clientHeight || window.innerHeight));
-      composer?.setSize(container.clientWidth || window.innerWidth, Math.max(1, container.clientHeight || window.innerHeight));
-    });
+      const maxDpr = isSoftwareGl || q === 'performance' ? 1 : q === 'balanced' ? 1.5 : 2;
+      const w = container.clientWidth || window.innerWidth;
+      const h = Math.max(1, container.clientHeight || window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+      renderer.setSize(w, h);
+      composer?.setSize(w, h);
+      bloomPass?.resolution.set(w, h);
+      setActiveQualityLabel(q);
+    };
+
+    applyQualityProfile(activeQuality);
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    const unsubQuality = subscribeRenderEngineQuality(applyQualityProfile);
 
     // Camera Trauma Shake & Flash Pulse Bus
     let trauma = 0;
@@ -451,6 +537,34 @@ export function NoirDesk3D({
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
+    // Raycasted 3D prop click handler — only activates on empty backdrop clicks so UI stays 100% clickable
+    const isBackdropTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      if (tag === 'BODY' || tag === 'MAIN' || tag === 'HTML') return true;
+      return target.dataset?.noirBackdrop === 'true';
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0 || !isBackdropTarget(e.target)) return;
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      _ndc.x = (e.clientX / w) * 2 - 1;
+      _ndc.y = -(e.clientY / h) * 2 + 1;
+      _raycaster.setFromCamera(_ndc, camera);
+      const hits = _raycaster.intersectObjects(props.interactiveGroups, true);
+      if (hits.length === 0) return;
+      const propId = hits[0].object.userData?.noirProp as NoirPropId | undefined;
+      if (!propId) return;
+      if (propId === 'lamp') {
+        lampOn = !lampOn;
+      }
+      trauma = Math.min(1, trauma + (propId === 'gavel' ? 0.32 : 0.14));
+      flashPower = Math.min(1.5, flashPower + (propId === 'lamp' ? 0.5 : 0.35));
+      emitNoirPropClick(propId);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+
     const onResize = () => {
       const w = container.clientWidth || window.innerWidth;
       const h = Math.max(1, container.clientHeight || window.innerHeight);
@@ -462,9 +576,11 @@ export function NoirDesk3D({
     };
     window.addEventListener('resize', onResize);
 
-    const clock = new THREE.Clock();
+    const startMs = performance.now();
+    let lastMs = startMs;
     let frameId = 0;
     let disposed = false;
+    let paused = typeof document !== 'undefined' && document.hidden;
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -491,9 +607,20 @@ export function NoirDesk3D({
     };
 
     const tick = () => {
-      if (disposed) return;
-      const delta = Math.min(0.05, clock.getDelta());
-      const elapsed = clock.getElapsedTime();
+      if (disposed || paused) return;
+      const nowMs = performance.now();
+      const rawDelta = Math.max(0.001, (nowMs - lastMs) / 1000);
+      const delta = Math.min(0.05, rawDelta);
+      const elapsed = (nowMs - startMs) / 1000;
+      lastMs = nowMs;
+
+      if (!isSoftwareGl && rawDelta < 0.25) {
+        const lowerQ = fpsGuard.recordDeltaSec(rawDelta, activeQuality);
+        if (lowerQ) {
+          setRenderEngineQuality(lowerQ, { persist: false });
+        }
+      }
+
       const {
         theme: curTheme,
         tension: curTension,
@@ -510,6 +637,7 @@ export function NoirDesk3D({
       trauma = Math.max(0, trauma - delta * 1.45);
       flashPower = Math.max(0, flashPower - delta * 2.2);
       fovPunch = Math.max(0, fovPunch - delta * 4.5);
+      lampBlend = THREE.MathUtils.damp(lampBlend, lampOn ? 1 : 0.14, 7.5, delta);
 
       // Subtle atmospheric lightning outside the rain window
       if (!motionOff && elapsed >= nextLightningAt) {
@@ -525,6 +653,11 @@ export function NoirDesk3D({
       rainWindowMat.uniforms.uAccent.value.lerp(_scratchColor.setHex(pal.rimHex), motionOff ? 1 : delta * 2.6);
       rainWindowMat.uniforms.uSky.value.lerp(_scratchColor.setHex(pal.fillSkyHex), motionOff ? 1 : delta * 2.6);
 
+      blindsGoboMat.uniforms.uTime.value = elapsed;
+      blindsGoboMat.uniforms.uColor.value.lerp(_scratchColor.setHex(pal.keyHex), motionOff ? 1 : delta * 2.4);
+      blindsGoboMat.uniforms.uIntensity.value =
+        (0.24 + normTension * 0.08) * (1 + lightningPower * 1.9);
+
       props.volumetricMat.uniforms.uTime.value = elapsed;
       props.volumetricMat.uniforms.uColor.value.lerp(_scratchColor.setHex(pal.lampSpotHex), motionOff ? 1 : delta * 2.4);
       props.smokeMat.uniforms.uTime.value = elapsed;
@@ -534,7 +667,7 @@ export function NoirDesk3D({
       const fogObj = scene.fog as THREE.FogExp2;
       (scene.background as THREE.Color).lerp(_scratchColor.setHex(pal.bgHex), lerpRate);
       fogObj.color.lerp(_scratchColor.setHex(pal.fogHex), lerpRate);
-      fogObj.density = 0.068 + normTension * 0.024;
+      fogObj.density = 0.036 + normTension * 0.018;
       hemi.color.lerp(_scratchColor.setHex(pal.fillSkyHex), lerpRate);
       hemi.groundColor.lerp(_scratchColor.setHex(pal.fillGroundHex), lerpRate);
       keyLight.color.lerp(_scratchColor.setHex(pal.keyHex), lerpRate);
@@ -551,38 +684,45 @@ export function NoirDesk3D({
       }
       props.lampShadeMat.color.lerp(_scratchColor.setHex(pal.lampShadeHex), motionOff ? 1 : delta * 2.2);
       props.lampShadeMat.emissive.lerp(_scratchColor.setHex(pal.lampShadeHex), motionOff ? 1 : delta * 2.2);
+      props.lampShadeMat.emissiveIntensity = 0.65 * lampBlend;
+      props.bulbMat.emissiveIntensity = 2.8 * lampBlend;
       props.threadMat.emissiveIntensity = tLight.threadEmissiveIntensity + flashPower * 0.9;
 
       if (!motionOff) {
         const flicker = 1 + Math.sin(elapsed * 21.3) * Math.sin(elapsed * 6.7) * tLight.flickerStrength;
-        lampSpot.intensity = (12.2 + flashPower * 5.0) * flicker;
+        lampSpot.intensity = (12.2 + flashPower * 5.0) * flicker * lampBlend;
         props.volumetricMat.uniforms.uIntensity.value =
-          (0.24 + normTension * 0.08 + flashPower * 0.1) * Math.max(0.75, flicker);
+          (0.24 + normTension * 0.08 + flashPower * 0.1) * Math.max(0.75, flicker) * lampBlend;
         props.lampShadePivot.rotation.z = -0.18 + Math.sin(elapsed * 0.78) * 0.018;
         const reelSpeed = 0.7 + normTension * 2.2 + flashPower * 2.5;
         props.reelLeft.rotation.y += delta * reelSpeed;
         props.reelRight.rotation.y += delta * reelSpeed;
         props.vuNeedle.rotation.y = Math.sin(elapsed * (6.5 + normTension * 10)) * (0.3 + normTension * 0.48);
         props.recLedMat.emissiveIntensity = 1.2 + Math.abs(Math.sin(elapsed * (2.4 + normTension * 4))) * 1.6;
+      } else {
+        lampSpot.intensity = 12.2 * lampBlend;
+        props.volumetricMat.uniforms.uIntensity.value = 0.22 * lampBlend;
       }
 
-      // Camera choreography: breathing + parallax + inspect orbit + trauma shake
+      // Camera choreography: breathing + parallax + inspect orbit + portrait responsive offset + trauma shake
       const preset = getCameraPreset(curStage);
+      const responsiveOffset = computeResponsiveCameraOffset(curStage, camera.aspect);
       const orbitX = curInspect ? 1.55 : 0.42;
       const orbitY = curInspect ? 0.52 : 0.16;
       const breatheX = motionOff ? 0 : Math.sin(elapsed * 0.34) * 0.08;
       const breatheY = motionOff ? 0 : Math.cos(elapsed * 0.27) * 0.04;
       _targetPos.set(
-        preset.pos[0] + (motionOff ? 0 : pointerX * orbitX + breatheX),
-        preset.pos[1] - (motionOff ? 0 : pointerY * orbitY + breatheY),
-        preset.pos[2]
+        preset.pos[0] + responsiveOffset.x + (motionOff ? 0 : pointerX * orbitX + breatheX),
+        preset.pos[1] + responsiveOffset.y - (motionOff ? 0 : pointerY * orbitY + breatheY),
+        preset.pos[2] + responsiveOffset.z
       );
       _lookAt.set(...preset.target);
+      const desiredFov = preset.fov + responsiveOffset.fovDelta;
 
       if (motionOff) {
         camera.position.copy(_targetPos);
         _currentLook.copy(_lookAt);
-        camera.fov = preset.fov;
+        camera.fov = desiredFov;
         camera.updateProjectionMatrix();
       } else {
         camera.position.x = THREE.MathUtils.damp(camera.position.x, _targetPos.x, 3.0, delta);
@@ -596,7 +736,7 @@ export function NoirDesk3D({
           camera.position.x += Math.sin(elapsed * 63.0) * shake;
           camera.position.y += Math.cos(elapsed * 51.0) * shake * 0.8;
         }
-        const nextFov = THREE.MathUtils.damp(camera.fov, preset.fov + fovPunch, 3.2, delta);
+        const nextFov = THREE.MathUtils.damp(camera.fov, desiredFov + fovPunch, 3.2, delta);
         if (Math.abs(nextFov - camera.fov) > 0.02) {
           camera.fov = nextFov;
           camera.updateProjectionMatrix();
@@ -610,20 +750,20 @@ export function NoirDesk3D({
       props.gavelGroup.position.x = THREE.MathUtils.damp(props.gavelGroup.position.x, gavelTargetX, 3.0, delta);
       props.gavelGroup.position.z = THREE.MathUtils.damp(props.gavelGroup.position.z, gavelTargetZ, 3.0, delta);
 
-      // Swirling dust motes
+      // Swirling soft bokeh dust motes
       if (!motionOff) {
-        dustSeeds.forEach((s, idx) => {
-          const yOff = (elapsed * s.speed * tLight.dustSpeedScale + s.phase) % 3.6;
-          _dummy.position.set(
-            s.x + Math.sin(elapsed * 0.42 + s.phase) * 0.18,
-            0.2 + yOff,
-            s.z + Math.cos(elapsed * 0.36 + s.phase) * 0.14
+        const posAttr = dustGeo.getAttribute('position') as THREE.BufferAttribute;
+        for (let idx = 0; idx < dustCount; idx++) {
+          const s = dustSeeds[idx];
+          const yOff = (elapsed * s.speed * tLight.dustSpeedScale + s.phase) % 2.9;
+          posAttr.setXYZ(
+            idx,
+            s.x + Math.sin(elapsed * 0.32 + s.phase) * 0.14,
+            0.22 + yOff,
+            s.z + Math.cos(elapsed * 0.28 + s.phase) * 0.11
           );
-          _dummy.scale.setScalar(s.scale);
-          _dummy.updateMatrix();
-          dustMesh.setMatrixAt(idx, _dummy.matrix);
-        });
-        dustMesh.instanceMatrix.needsUpdate = true;
+        }
+        posAttr.needsUpdate = true;
       }
 
       if (filmPass) {
@@ -645,7 +785,23 @@ export function NoirDesk3D({
       else frameId = window.requestAnimationFrame(tick);
     };
 
-    tick();
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        paused = true;
+        window.cancelAnimationFrame(frameId);
+        window.clearTimeout(frameId);
+      } else if (paused && !disposed) {
+        paused = false;
+        lastMs = performance.now();
+        fpsGuard.reset();
+        tick();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (!paused) {
+      tick();
+    }
 
     return () => {
       disposed = true;
@@ -653,7 +809,9 @@ export function NoirDesk3D({
       unsubQuality();
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
@@ -685,6 +843,7 @@ export function NoirDesk3D({
       data-theme={theme}
       data-stage={stage}
       data-engine="noir-webgl2-glsl"
+      data-quality={activeQualityLabel}
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 z-0 h-full w-full"
     />

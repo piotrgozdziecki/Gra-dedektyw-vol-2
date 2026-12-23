@@ -49,7 +49,7 @@ export function useSoloTimers(
       settings.narrator
     );
     // Narrator/rate changes intentionally replay the current case narration.
-  }, [caseData.caseId, settings.narrator, settings.speechRate]);
+  }, [caseData.caseId, caseData.narration, settings.subtitlesOnly, settings.narrator, settings.speechRate]);
 
   useEffect(() => {
     audioEngine.updateTensionHeartbeat(tension, settings.sfxEnabled && tension >= 68);
