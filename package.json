@@ -12,7 +12,7 @@
     "example:ai-gateway": "node --env-file=.env.local index.ts",
     "db:generate": "drizzle-kit generate --config=src/db/drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config=src/db/drizzle.config.ts",
-    "secret:generate": "tsx scripts/generate-app-secret.ts --write --gh",
+    "secret:generate": "tsx scripts/generate-app-secret.ts",
     "secret:check": "tsx scripts/generate-app-secret.ts --check"
   },
   "dependencies": {
