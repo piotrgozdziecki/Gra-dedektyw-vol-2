@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,8 +48,33 @@ jobs:
       - name: Unit tests
         run: bunx --package=tsx@4.20.6 tsx --test src/lib/*.test.ts
 
-      - name: Production build
-        run: bun run build
-        env:
-          GEMINI_API_KEY: ci-build-placeholder
-          APP_SECRET: ci-only-build-secret-not-used-for-deployment
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate container tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/piotrgozdziecki/gra-dedektyw-vol-2
+          tags: |
+            type=raw,value=main
+            type=sha,prefix=sha-
+
+      - name: Build production runtime image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
