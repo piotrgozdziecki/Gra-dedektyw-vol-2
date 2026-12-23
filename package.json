@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate --config=src/db/drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config=src/db/drizzle.config.ts",
-    "secret:generate": "tsx scripts/generate-app-secret.ts",
-    "secret:check": "tsx scripts/generate-app-secret.ts --check"
+    "secret:generate": "bun scripts/generate-app-secret.ts",
+    "secret:check": "bun scripts/generate-app-secret.ts --check"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
