@@ -173,3 +173,58 @@ export function emitNoirPropClick(prop: NoirPropId): void {
   propClickListeners.forEach((fn) => fn(prop));
 }
 
+export type PropActionKind =
+  | 'inspect'
+  | 'dismiss'
+  | 'spin'
+  | 'dial'
+  | 'strike'
+  | 'swirl'
+  | 'sweep'
+  | 'sign'
+  | 'tape_burst'
+  | 'time_spin'
+  | 'lamp_toggle'
+  | 'ring_bell';
+
+export interface PropActionEvent {
+  propId: NoirPropId;
+  action: PropActionKind;
+  param?: number | string;
+}
+
+type PropActionListener = (evt: PropActionEvent) => void;
+
+const propActionListeners = new Set<PropActionListener>();
+
+export function subscribePropAction(listener: PropActionListener): () => void {
+  propActionListeners.add(listener);
+  return () => {
+    propActionListeners.delete(listener);
+  };
+}
+
+export function emitPropAction(evt: PropActionEvent): void {
+  propActionListeners.forEach((fn) => fn(evt));
+}
+
+let activeInspectedProp: NoirPropId | null = null;
+const inspectedPropListeners = new Set<(prop: NoirPropId | null) => void>();
+
+export function getActiveInspectedProp(): NoirPropId | null {
+  return activeInspectedProp;
+}
+
+export function setActiveInspectedProp(prop: NoirPropId | null): void {
+  if (activeInspectedProp === prop) return;
+  activeInspectedProp = prop;
+  inspectedPropListeners.forEach((fn) => fn(prop));
+}
+
+export function subscribeActiveInspectedProp(listener: (prop: NoirPropId | null) => void): () => void {
+  inspectedPropListeners.add(listener);
+  return () => {
+    inspectedPropListeners.delete(listener);
+  };
+}
+

@@ -4,15 +4,28 @@ import { createSmokePlumeMaterial, createVolumetricConeMaterial } from './noir-s
 
 export interface DeskPropsRefs {
   lampShadePivot: THREE.Group;
+  lampChain: THREE.Group;
   volumetricMat: THREE.ShaderMaterial;
   reelLeft: THREE.Group;
   reelRight: THREE.Group;
   vuNeedle: THREE.Mesh;
   recLedMat: THREE.MeshStandardMaterial;
   gavelGroup: THREE.Group;
+  gavelMallet: THREE.Group;
+  phoneGroup: THREE.Group;
   phoneHandset: THREE.Group;
+  phoneDialRing: THREE.Mesh;
+  clockGroup: THREE.Group;
   clockMinuteHand: THREE.Mesh;
   clockSecondHand: THREE.Mesh;
+  tumblerGroup: THREE.Group;
+  tumblerLiquid: THREE.Mesh;
+  tumblerIce: THREE.Mesh;
+  magGroup: THREE.Group;
+  folderStack: THREE.Group;
+  penGroup: THREE.Group;
+  folderFlap: THREE.Mesh;
+  boardGroup: THREE.Group;
   smokeMat: THREE.ShaderMaterial;
   threadMat: THREE.MeshStandardMaterial;
   lampShadeMat: THREE.MeshPhysicalMaterial;
@@ -160,18 +173,22 @@ export function buildNoirDeskProps(
   lampShadePivot.position.set(0.36, 2.04, 0.26);
   lampShadePivot.rotation.set(0.22, 0.28, -0.18);
 
+  const bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.11, 14, 12)), bulbMat);
+  bulb.position.y = -0.02;
+
   const shade = new THREE.Mesh(track(new THREE.CylinderGeometry(0.22, 0.56, 0.34, 28, 1, true)), lampShadeMat);
   const shadeCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.23, 0.23, 0.05, 24)), mats.brassMat);
   shadeCap.position.y = 0.175;
   const shadeRim = new THREE.Mesh(track(new THREE.TorusGeometry(0.56, 0.02, 10, 32)), mats.brassMat);
   shadeRim.rotation.x = Math.PI / 2;
   shadeRim.position.y = -0.17;
-  const bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.11, 14, 12)), bulbMat);
-  bulb.position.y = -0.02;
+  const lampChain = new THREE.Group();
+  lampChain.position.set(0.18, -0.05, 0.08);
   const pullChain = new THREE.Mesh(track(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 6)), mats.brassMat);
-  pullChain.position.set(0.18, -0.26, 0.08);
+  pullChain.position.set(0, -0.21, 0);
   const pullBead = new THREE.Mesh(track(new THREE.SphereGeometry(0.026, 10, 10)), mats.brassMat);
-  pullBead.position.set(0.18, -0.47, 0.08);
+  pullBead.position.set(0, -0.42, 0);
+  lampChain.add(pullChain, pullBead);
 
   const volumetricMat = track(createVolumetricConeMaterial(initialSpotHex));
   const lampBeam = new THREE.Mesh(
@@ -181,7 +198,7 @@ export function buildNoirDeskProps(
   lampBeam.position.set(0.16, -1.48, 0.12);
   lampBeam.renderOrder = 4;
 
-  lampShadePivot.add(shade, shadeCap, shadeRim, bulb, pullChain, pullBead, lampBeam);
+  lampShadePivot.add(shade, shadeCap, shadeRim, bulb, lampChain, lampBeam);
   lampGroup.add(lampBase, baseStep, arm, lampShadePivot);
   scene.add(lampGroup);
 
@@ -201,23 +218,29 @@ export function buildNoirDeskProps(
   f3.position.set(-0.36, 0.052, 0.16);
   f3.rotation.y = 0.34;
 
+  const folderFlap = f2;
+
   // Brass fountain pen & faceted inkwell beside the active dossier
   const inkwellBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.135, 0.12, 8)), mats.darkMetalMat);
   inkwellBase.position.set(-0.98, 0.06, -0.32);
   inkwellBase.castShadow = shadowFlag;
   const inkwellCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.065, 0.075, 0.05, 16)), mats.brassMat);
   inkwellCap.position.set(-0.98, 0.145, -0.32);
+
+  const penGroup = new THREE.Group();
+  penGroup.position.set(0.24, 0.105, 0.28);
   const penBarrel = new THREE.Mesh(track(new THREE.CylinderGeometry(0.022, 0.026, 0.72, 12)), mats.darkMetalMat);
   penBarrel.rotation.set(Math.PI / 2, 0, -0.52);
-  penBarrel.position.set(0.32, 0.105, 0.42);
+  penBarrel.position.set(0.08, 0, 0.14);
   const penBand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.025, 0.025, 0.045, 12)), mats.brassMat);
   penBand.rotation.set(Math.PI / 2, 0, -0.52);
-  penBand.position.set(0.24, 0.105, 0.28);
+  penBand.position.set(0, 0, 0);
   const penNib = new THREE.Mesh(track(new THREE.ConeGeometry(0.02, 0.095, 10)), mats.brassMat);
   penNib.rotation.set(-Math.PI / 2, 0, 0.52);
-  penNib.position.set(0.12, 0.105, 0.08);
+  penNib.position.set(-0.12, 0, -0.2);
+  penGroup.add(penBarrel, penBand, penNib);
 
-  folderStack.add(f1, f2, f3, inkwellBase, inkwellCap, penBarrel, penBand, penNib);
+  folderStack.add(f1, f2, f3, inkwellBase, inkwellCap, penGroup);
   scene.add(folderStack);
 
   const envGroup = new THREE.Group();
@@ -325,6 +348,8 @@ export function buildNoirDeskProps(
   gavelGroup.rotation.y = 0.36;
   const soundBlock = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.36, 0.085, 24)), mats.deskMat);
   soundBlock.position.y = 0.042;
+  const gavelMallet = new THREE.Group();
+  gavelMallet.position.set(0, 0, 0);
   const gavelHead = new THREE.Mesh(track(new THREE.CylinderGeometry(0.105, 0.105, 0.4, 18)), mats.deskMat);
   gavelHead.rotation.x = Math.PI / 2;
   gavelHead.position.set(-0.08, 0.19, 0);
@@ -334,7 +359,8 @@ export function buildNoirDeskProps(
   const gavelHandle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.026, 0.038, 0.68, 12)), mats.deskMat);
   gavelHandle.rotation.z = Math.PI / 2;
   gavelHandle.position.set(0.26, 0.155, 0);
-  gavelGroup.add(soundBlock, gavelHead, gavelBand, gavelHandle);
+  gavelMallet.add(gavelHead, gavelBand, gavelHandle);
+  gavelGroup.add(soundBlock, gavelMallet);
   scene.add(gavelGroup);
 
   // 8. Vintage Rotary Desk Telephone (rings gently under high tension)
@@ -475,15 +501,28 @@ export function buildNoirDeskProps(
 
   return {
     lampShadePivot,
+    lampChain,
     volumetricMat,
     reelLeft,
     reelRight,
     vuNeedle,
     recLedMat,
     gavelGroup,
+    gavelMallet,
+    phoneGroup,
     phoneHandset,
+    phoneDialRing: dialRing,
+    clockGroup,
     clockMinuteHand,
     clockSecondHand,
+    tumblerGroup,
+    tumblerLiquid: liquid,
+    tumblerIce: iceCube,
+    magGroup,
+    folderStack,
+    penGroup,
+    folderFlap,
+    boardGroup,
     smokeMat,
     threadMat,
     lampShadeMat,

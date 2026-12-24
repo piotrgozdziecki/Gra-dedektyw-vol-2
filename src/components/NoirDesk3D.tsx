@@ -20,9 +20,12 @@ import {
   emitNoirPropClick,
   ensureInitialRenderQuality,
   setRenderEngineQuality,
+  subscribeActiveInspectedProp,
   subscribeNoirPulse,
+  subscribePropAction,
   subscribeRenderEngineQuality,
   type NoirPropId,
+  type PropActionKind,
   type RenderEngineQuality,
 } from '@/src/engine/noir-engine-bus';
 import {
@@ -595,15 +598,33 @@ export function NoirDesk3D({
     let trauma = 0;
     let flashPower = 0;
     let fovPunch = 0;
+    let nextLightningAt = 3;
     let lightningPower = 0;
-    let nextLightningAt = 6.5;
 
     const unsubPulse = subscribeNoirPulse((evt) => {
       trauma = Math.min(1, trauma + evt.trauma);
-      flashPower = Math.min(1.5, flashPower + (evt.flashStrength ?? 0.65));
-      fovPunch = Math.min(4, fovPunch + (evt.focusBoost ?? 1.6));
-      if (evt.flashHex && filmPass) {
-        filmPass.uniforms.uTint.value.setHex(evt.flashHex);
+      if (evt.flashStrength) {
+        flashPower = Math.min(2, flashPower + evt.flashStrength);
+      }
+      if (evt.focusBoost) {
+        fovPunch = Math.min(8, fovPunch + evt.focusBoost);
+      }
+    });
+
+    let activeActionProp: NoirPropId | null = null;
+    let actionTimer = 0;
+    let actionKind: PropActionKind | null = null;
+
+    const unsubAction = subscribePropAction((evt) => {
+      activeActionProp = evt.propId;
+      actionKind = evt.action;
+      actionTimer = 1.4; // 1.4 seconds smooth animation duration
+    });
+
+    const unsubInspected = subscribeActiveInspectedProp((prop) => {
+      if (!prop) {
+        activeActionProp = null;
+        actionKind = null;
       }
     });
 
@@ -903,6 +924,34 @@ export function NoirDesk3D({
         hotspotRingMat.opacity = 0;
       }
 
+      actionTimer = Math.max(0, actionTimer - delta);
+      const isAnimatingAction = actionTimer > 0;
+      if (activeActionProp && isAnimatingAction) {
+        const rootGroup = props.interactiveGroups.find((g) => g.userData?.noirProp === activeActionProp);
+        if (rootGroup) {
+          rootGroup.position.y = THREE.MathUtils.damp(rootGroup.position.y, 0.28, 6.0, delta);
+          rootGroup.rotation.y += delta * 2.2;
+        }
+        if (activeActionProp === 'lamp' && props.lampChain) {
+          props.lampChain.rotation.z = Math.sin(elapsed * 22) * 0.24;
+        } else if (activeActionProp === 'gavel' && props.gavelMallet) {
+          props.gavelMallet.rotation.x = Math.sin(elapsed * 28) * 0.45;
+        } else if (activeActionProp === 'clock' && props.clockSecondHand) {
+          props.clockSecondHand.rotation.z -= delta * 12;
+        } else if (activeActionProp === 'phone' && props.phoneDialRing) {
+          props.phoneDialRing.rotation.z += delta * 8;
+        } else if (activeActionProp === 'tumbler' && props.tumblerLiquid) {
+          props.tumblerLiquid.rotation.z = Math.sin(elapsed * 16) * 0.12;
+        }
+      } else {
+        props.interactiveGroups.forEach((g) => {
+          g.position.y = THREE.MathUtils.damp(g.position.y, 0.032, 5.0, delta);
+          g.rotation.y = THREE.MathUtils.damp(g.rotation.y, 0, 4.0, delta);
+        });
+        if (props.lampChain) props.lampChain.rotation.z = THREE.MathUtils.damp(props.lampChain.rotation.z, 0, 5.0, delta);
+        if (props.gavelMallet) props.gavelMallet.rotation.x = THREE.MathUtils.damp(props.gavelMallet.rotation.x, 0, 5.0, delta);
+      }
+
       propRecoil.forEach((rec) => {
         rec.amp = THREE.MathUtils.damp(rec.amp, 0, 11.0, delta);
         rec.group.position.y = rec.baseY + rec.amp;
@@ -1010,6 +1059,8 @@ export function NoirDesk3D({
       disposed = true;
       unsubPulse();
       unsubQuality();
+      unsubAction();
+      unsubInspected();
       window.cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       document.removeEventListener('visibilitychange', onVisibilityChange);

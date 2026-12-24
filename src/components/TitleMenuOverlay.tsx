@@ -35,11 +35,13 @@ import {
 import { audioEngine } from '@/src/lib/audio';
 import {
   emitNoirPropClick,
+  emitPropAction,
   getRenderEngineQuality,
   setRenderEngineQuality,
   subscribeNoirPropClick,
   subscribeRenderEngineQuality,
   type NoirPropId,
+  type PropActionKind,
   type RenderEngineQuality,
 } from '@/src/engine/noir-engine-bus';
 import { PROP_LABELS_PL } from '@/src/lib/secrets';
@@ -216,25 +218,38 @@ export function TitleMenuOverlay({
   useEffect(() => {
     return subscribeNoirPropClick((prop) => {
       if (drawer !== 'none') return;
+      let action: PropActionKind = 'inspect';
       if (prop === 'lamp') {
         audioEngine.playSfx('lampClick', settings.sfxEnabled);
+        action = 'lamp_toggle';
       } else if (prop === 'dossier') {
         audioEngine.playSfx('stampSlam', settings.sfxEnabled);
+        action = 'sign';
       } else if (prop === 'board') {
         audioEngine.playSfx('threadPull', settings.sfxEnabled);
+        action = 'inspect';
       } else if (prop === 'tape') {
         audioEngine.playSfx('leakRadio', settings.sfxEnabled);
+        action = 'tape_burst';
       } else if (prop === 'gavel') {
         audioEngine.playSfx('gavel', settings.sfxEnabled);
+        action = 'strike';
       } else if (prop === 'phone') {
         audioEngine.playSfx('alarm', settings.sfxEnabled);
+        action = 'dial';
       } else if (prop === 'clock') {
         audioEngine.playSfx('coinClink', settings.sfxEnabled);
+        action = 'time_spin';
       } else if (prop === 'tumbler') {
         audioEngine.playSfx('coinClink', settings.sfxEnabled);
+        action = 'swirl';
+      } else if (prop === 'magnifier') {
+        audioEngine.playSfx('click', settings.sfxEnabled);
+        action = 'sweep';
       } else {
         audioEngine.playSfx('click', settings.sfxEnabled);
       }
+      emitPropAction({ propId: prop, action });
       onPropInteract?.(prop);
     });
   }, [drawer, onPropInteract, settings.sfxEnabled]);
