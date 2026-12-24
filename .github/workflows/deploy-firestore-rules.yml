@@ -1,0 +1,42 @@
+name: Deploy Firestore security rules
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Confirm publishing Firestore rules to the production database"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-rules:
+    if: ${{ inputs.confirm_production }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Require Firebase service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT GitHub Actions secret before deploying Firestore rules."
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Deploy production Firestore rules
+        run: >-
+          npx --yes firebase-tools@latest deploy
+          --only firestore:ai-studio-lobogame-62531563-a326-4b04-b2c9-73a20b56b9e3
+          --project gen-lang-client-0740045763
+          --non-interactive

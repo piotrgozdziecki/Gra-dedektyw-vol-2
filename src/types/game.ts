@@ -698,6 +698,8 @@ export interface RoomDoc {
   settingLabel: string;
   solutionBlob: string;
   suspects: NpcSuspect[];
+  /** Firestore allow-list for cooperative suspect votes; optional on legacy rooms. */
+  voteTargetIds?: string[];
   evidence: EvidenceCard[];
   duelQuestions: PublicDuelQuestion[];
   twists: TwistBeat[];

@@ -102,10 +102,16 @@ service cloud.firestore {
               (get(/databases/$(database)/documents/rooms/$(code)).data.phase != 'runoff'
                 || request.resource.data.targetUid in get(/databases/$(database)/documents/rooms/$(code)).data.tieBreakerCandidates)
               && (
-                (exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.resource.data.targetUid))
-                  && get(/databases/$(database)/documents/rooms/$(code)/players/$(request.resource.data.targetUid)).data.isSpectator == false)
-                || (get(/databases/$(database)/documents/rooms/$(code)).data.settings.mode in ['duo_coop', 'party_coop']
-                  && request.resource.data.targetUid.size() <= 80)
+                (
+                  get(/databases/$(database)/documents/rooms/$(code)).data.settings.mode in ['duo_coop', 'party_coop']
+                  && request.resource.data.targetUid in get(/databases/$(database)/documents/rooms/$(code)).data.get('voteTargetIds', [])
+                )
+                || (
+                  get(/databases/$(database)/documents/rooms/$(code)).data.settings.mode != 'duo_coop'
+                  && get(/databases/$(database)/documents/rooms/$(code)).data.settings.mode != 'party_coop'
+                  && exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.resource.data.targetUid))
+                  && get(/databases/$(database)/documents/rooms/$(code)/players/$(request.resource.data.targetUid)).data.isSpectator == false
+                )
               )
             ));
         allow delete: if isHost(code);

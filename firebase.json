@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-lobogame-62531563-a326-4b04-b2c9-73a20b56b9e3",
+      "rules": "firestore.rules"
+    }
+  ]
+}
