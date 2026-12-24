@@ -5,6 +5,7 @@ import {
   extractJson,
   generateRoomCode,
   isValidRoomCode,
+  normalizeVoteTargetIds,
   recommendedApiUsage,
   tallyMultiVotes,
 } from './rules';
@@ -47,4 +48,17 @@ test('tallyMultiVotes detects tie and excludes spectators', () => {
   );
   assert.equal(res.isTie, true);
   assert.equal(res.awards.length, 2);
+});
+
+test('normalizeVoteTargetIds deduplicates and rejects empty or oversized suspect IDs', () => {
+  assert.deepEqual(
+    normalizeVoteTargetIds([
+      { id: ' suspect-a ' },
+      { id: 'suspect-a' },
+      { id: '' },
+      { id: 'x'.repeat(81) },
+      { id: 'suspect-b' },
+    ]),
+    ['suspect-a', 'suspect-b']
+  );
 });
