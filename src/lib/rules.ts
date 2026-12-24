@@ -26,6 +26,15 @@ export function generateRoomCode(randomFn: () => number = Math.random): string {
   return code;
 }
 
+export function normalizeVoteTargetIds(suspects: ReadonlyArray<{ id?: unknown }>): string[] {
+  const unique = new Set<string>();
+  for (const suspect of suspects) {
+    const id = typeof suspect.id === 'string' ? suspect.id.trim() : '';
+    if (id.length > 0 && id.length <= 80) unique.add(id);
+  }
+  return Array.from(unique);
+}
+
 export function isValidRoomCode(code: string): boolean {
   if (code.length !== ROOM_CODE_LENGTH) return false;
   for (const ch of code) {
