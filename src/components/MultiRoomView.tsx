@@ -35,6 +35,7 @@ import {
   recommendedApiUsage,
   resumeRoundTimer,
   tallyMultiVotes,
+  normalizeVoteTargetIds,
 } from '@/src/lib/rules';
 import { tallyCooperativeVotes } from '@/src/lib/scoring';
 import { audioEngine } from '@/src/lib/audio';
@@ -136,6 +137,7 @@ export function MultiRoomView({
   const [challengeClock, setChallengeClock] = useState<{ challengeId: string; secondsLeft: number } | null>(null);
   const roomRef = useRef<RoomDoc | null>(null);
   const processedSignalIdsRef = useRef<Set<string>>(new Set());
+  const voteTargetMigrationKeyRef = useRef('');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -148,6 +150,25 @@ export function MultiRoomView({
       window.removeEventListener('offline', goOffline);
     };
   }, []);
+
+  useEffect(() => {
+    if (!room || room.hostUid !== myUid) return;
+    if (room.settings.mode !== 'duo_coop' && room.settings.mode !== 'party_coop') return;
+    if ((room.voteTargetIds?.length ?? 0) > 0 || room.suspects.length === 0) return;
+
+    const migrationKey = `${roomCode}:${room.gameId}`;
+    if (voteTargetMigrationKeyRef.current === migrationKey) return;
+
+    const voteTargetIds = normalizeVoteTargetIds(room.suspects);
+    if (voteTargetIds.length === 0) return;
+
+    voteTargetMigrationKeyRef.current = migrationKey;
+    void updateRoomFields(roomCode, { voteTargetIds }).catch(() => {
+      if (voteTargetMigrationKeyRef.current === migrationKey) {
+        voteTargetMigrationKeyRef.current = '';
+      }
+    });
+  }, [room, myUid, roomCode]);
 
   useEffect(() => {
     if (!onSceneStageChange) return;
@@ -485,7 +506,7 @@ export function MultiRoomView({
   const isDuelMode = room.settings.mode === 'duo_duel' || room.settings.mode === 'duo_blackmail';
   const isCoopCase = room.settings.mode === 'duo_coop' || room.settings.mode === 'party_coop';
   const activeUidSet = new Set(activePlayers.map((player) => player.uid));
-  const voteTargetSet = new Set(isCoopCase ? room.suspects.map((suspect) => suspect.id) : activeUidSet);
+  const voteTargetSet = new Set(isCoopCase ? (room.voteTargetIds ?? []) : activeUidSet);
   const completedVoteCount = activePlayers.filter((player) => {
     const vote = privateVotes[player.uid];
     if (isDuelMode) {
@@ -558,6 +579,7 @@ export function MultiRoomView({
         settingLabel: intro.settingLabel,
         solutionBlob: intro.solutionBlob,
         suspects: intro.suspects,
+        voteTargetIds: isCoopCase ? normalizeVoteTargetIds(intro.suspects) : [],
         evidence: intro.evidence,
         duelQuestions: intro.duelQuestions,
         twists: intro.twists,
@@ -1558,6 +1580,7 @@ export function MultiRoomView({
                   <p className="text-xs text-[var(--ink-muted)]">Wskażcie osobę z akt, która faktycznie stoi za sprawą. Głos jest tajny.</p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {room.suspects
+                      .filter((suspect) => (room.voteTargetIds ?? []).includes(suspect.id))
                       .filter((suspect) => room.tieBreakerCandidates.length === 0 || room.tieBreakerCandidates.includes(suspect.id))
                       .map((suspect) => (
                         <button
