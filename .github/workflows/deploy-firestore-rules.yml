@@ -1,6 +1,12 @@
 name: Deploy Firestore security rules
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "firestore.rules"
+      - "firebase.json"
+      - ".github/workflows/deploy-firestore-rules.yml"
   workflow_dispatch:
     inputs:
       confirm_production:
@@ -14,7 +20,7 @@ permissions:
 
 jobs:
   deploy-rules:
-    if: ${{ inputs.confirm_production }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_production }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
