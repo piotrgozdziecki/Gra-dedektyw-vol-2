@@ -102,13 +102,15 @@ service cloud.firestore {
               (get(/databases/$(database)/documents/rooms/$(code)).data.phase != 'runoff'
                 || request.resource.data.targetUid in get(/databases/$(database)/documents/rooms/$(code)).data.tieBreakerCandidates)
               && (
-                (exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.resource.data.targetUid))
-                  && get(/databases/$(database)/documents/rooms/$(code)/players/$(request.resource.data.targetUid)).data.isSpectator == false)
-                // Cooperative ballots target case suspects, not player documents.
-                // The host writes this allow-list from the validated intro response.
-                || (
+                (
                   get(/databases/$(database)/documents/rooms/$(code)).data.settings.mode in ['duo_coop', 'party_coop']
                   && request.resource.data.targetUid in get(/databases/$(database)/documents/rooms/$(code)).data.get('voteTargetIds', [])
+                )
+                || (
+                  get(/databases/$(database)/documents/rooms/$(code)).data.settings.mode != 'duo_coop'
+                  && get(/databases/$(database)/documents/rooms/$(code)).data.settings.mode != 'party_coop'
+                  && exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.resource.data.targetUid))
+                  && get(/databases/$(database)/documents/rooms/$(code)/players/$(request.resource.data.targetUid)).data.isSpectator == false
                 )
               )
             ));
